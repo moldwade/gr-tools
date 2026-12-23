@@ -2,1554 +2,254 @@
 <html lang="bs">
 <head>
 <meta charset="UTF-8">
-<title>GR Nijanse Tool — Thumbnail Downloader</title>
+<title>GR Nijanse — slike i swatchevi</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- v5.0 (23.12.2026): stari izvor www.goldenrose.com.tr je ugašen, pa alat čita katalog.json, koji osvjezi.py pravi iz
+     shop.goldenrose.com.tr. Link se više ne lijepi: bira se serija. Imena fajlova u ZIP-u su ista kao u v4.7. -->
 <style>
+  :root{--b:#8f1d2c;--ok:#1a7a43;--paz:#9a5b00;--t:#1f1b1c;--t2:#6b6366;--l:#e3dddf;--p:#faf8f8}
   *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f5f5;color:#1a1a1a;padding:18px;max-width:1500px;margin:0 auto;line-height:1.4;font-size:14px}
-  h1{font-size:22px;color:#c8333a;margin-bottom:4px;display:flex;align-items:center;gap:10px}
-  h1 .badge{background:#c8333a;color:#fff;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;letter-spacing:1px}
-  .sub{color:#666;font-size:12px;margin-bottom:18px}
-  .panel{background:#fff;border:1px solid #e0e0e0;border-radius:10px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,0.04)}
-  .panel h2{font-size:13px;margin-bottom:10px;color:#444;text-transform:uppercase;letter-spacing:0.5px;font-weight:700}
-  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
-  .field{display:flex;flex-direction:column;gap:3px;flex:1;min-width:120px}
-  .field.tiny{flex:0 0 90px}
-  .field.wide{flex:3}
-  .field label{font-size:11px;color:#666;font-weight:600;text-transform:uppercase;letter-spacing:0.4px}
-  .field input,.field select{padding:9px 11px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit;background:#fff;width:100%}
-  .field input:focus,.field select:focus{border-color:#c8333a;outline:none}
-  button{padding:9px 16px;border:none;border-radius:6px;background:#c8333a;color:#fff;font-weight:600;cursor:pointer;font-size:13px;font-family:inherit;transition:background 0.15s;white-space:nowrap}
-  button:hover:not(:disabled){background:#a82a30}
-  button.btn-blue{background:#1a5fa8}.btn-blue:hover:not(:disabled){background:#144a86}
-  button.btn-green{background:#1a8a4a}.btn-green:hover:not(:disabled){background:#156d3b}
-  button.btn-grey{background:#888}.btn-grey:hover:not(:disabled){background:#666}
-  button.btn-orange{background:#d97706}.btn-orange:hover:not(:disabled){background:#b35e05}
-  button:disabled{opacity:0.5;cursor:not-allowed}
-  button.sm{padding:5px 10px;font-size:11px}
-  
-  .results-bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding:10px 12px;background:#fafafa;border:1px solid #e0e0e0;border-radius:8px}
-  .stats{font-size:13px;color:#444}
-  .stats .num{font-weight:700;color:#c8333a}
-  .actions{display:flex;gap:6px;flex-wrap:wrap}
-  
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
-  .card{background:#fff;border:1px solid #e0e0e0;border-radius:8px;overflow:hidden;transition:transform 0.1s,box-shadow 0.1s;position:relative}
-  .card:hover{transform:translateY(-2px);box-shadow:0 4px 12px rgba(0,0,0,0.1)}
-  .card.error{opacity:0.5;border-color:#f5c6cb;background:#fff5f5}
-  .card.error::after{content:'✗ Slika nije pronađena';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:11px;font-weight:700;color:#c8333a;background:#fff;padding:4px 8px;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,0.2);white-space:nowrap}
-  
-  .card .img-wrap{width:100%;aspect-ratio:1;background:#f5f5f5;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
-  .card .img-wrap img{width:100%;height:100%;object-fit:contain;cursor:zoom-in}
-  
-  .card .info{padding:8px}
-  .card .num-row{display:flex;justify-content:space-between;align-items:baseline;gap:4px;margin-bottom:4px}
-  .card .colornum{font-size:13px;font-weight:700;color:#c8333a}
-  .card .imgid{font-size:9px;color:#999;font-family:monospace}
-  .card .nm-input{width:100%;padding:5px 7px;border:1px solid #ddd;border-radius:4px;font-size:12px;font-family:inherit;background:#fff}
-  .card .nm-input:focus{border-color:#c8333a;outline:none}
-  .card .nm-input.has-value{background:#f0f9f4;border-color:#1a8a4a}
-  
-  .loading{display:none;text-align:center;padding:30px;color:#888}
-  .loading.show{display:block}
-  .spinner{display:inline-block;width:20px;height:20px;border:3px solid #e0e0e0;border-top-color:#c8333a;border-radius:50%;animation:spin 0.8s linear infinite;vertical-align:middle;margin-right:8px}
-  @keyframes spin{to{transform:rotate(360deg)}}
-  
-  .empty{text-align:center;padding:40px 20px;color:#aaa;font-size:13px}
-  .empty .ic{font-size:48px;margin-bottom:8px;opacity:0.5}
-  
-  .help{background:#fff8e7;border:1px solid #f0d062;border-radius:8px;padding:12px 14px;font-size:12px;color:#704c00;margin-bottom:14px;line-height:1.6}
-  .help b{color:#5a3a00}
-  .help code{background:rgba(112,76,0,0.1);padding:1px 6px;border-radius:3px;font-family:monospace;font-size:11px}
-  
-  .lightbox{position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:9999;display:none;align-items:center;justify-content:center;padding:20px;cursor:zoom-out}
-  .lightbox.show{display:flex}
-  .lightbox img{max-width:100%;max-height:100%;object-fit:contain;border-radius:4px}
-  .lightbox .close{position:absolute;top:14px;right:14px;width:42px;height:42px;background:rgba(255,255,255,0.18);color:#fff;border:none;border-radius:50%;font-size:22px;cursor:pointer}
-  
-  .progress{height:6px;background:#e0e0e0;border-radius:3px;overflow:hidden;margin-top:8px;display:none}
-  .progress.show{display:block}
-  .progress-bar{height:100%;background:#1a8a4a;width:0%;transition:width 0.2s}
-  
-  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:10px 20px;border-radius:8px;font-size:13px;z-index:99999;box-shadow:0 4px 12px rgba(0,0,0,0.3)}
-  
-  .saved-list{max-height:160px;overflow-y:auto;margin-top:8px;border:1px solid #e0e0e0;border-radius:6px}
-  .saved-item{display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-bottom:1px solid #f0f0f0;font-size:12px}
-  .saved-item:last-child{border-bottom:none}
-  .saved-item:hover{background:#fafafa}
-  .saved-item .nm{font-weight:600;flex:1}
-  .saved-item .meta{color:#888;font-size:11px}
-  .saved-item .acts{display:flex;gap:4px}
-
-  /* ── NOVO: Kompresija panel ── */
-  .compress-panel{background:#f0f9f4;border:1px solid #b8e0c8;border-radius:8px;padding:10px 12px;margin-bottom:10px}
-  .compress-header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  .compress-toggle{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:600;color:#156d3b}
-  .compress-toggle input[type="checkbox"]{width:18px;height:18px;cursor:pointer;accent-color:#1a8a4a}
-  .compress-controls{display:flex;align-items:center;gap:10px;flex:1;flex-wrap:wrap;margin-left:8px;padding-left:12px;border-left:1px solid #b8e0c8}
-  .compress-controls.disabled{opacity:0.4;pointer-events:none}
-  .quality-slider{flex:1;min-width:140px;max-width:240px;accent-color:#1a8a4a}
-  .quality-display{font-size:13px;font-weight:700;color:#1a8a4a;min-width:46px;text-align:right;font-variant-numeric:tabular-nums}
-  .quality-presets{display:flex;gap:4px}
-  .quality-presets button{padding:4px 9px;font-size:11px;background:#fff;color:#156d3b;border:1px solid #b8e0c8}
-  .quality-presets button:hover:not(:disabled){background:#dff3e6}
-  .quality-presets button.active{background:#1a8a4a;color:#fff;border-color:#1a8a4a}
-  .compress-info{font-size:11px;color:#666;margin-top:6px;display:flex;gap:14px;flex-wrap:wrap}
-  .compress-info b{color:#156d3b}
-
-  /* ── NOVO v4: analiza linka + bulk imena + swatch prefix ── */
-  textarea{width:100%;padding:9px 11px;border:1px solid #ccc;border-radius:6px;font-size:12px;font-family:monospace;resize:vertical;background:#fff}
-  textarea:focus{border-color:#c8333a;outline:none}
-  .card-del{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;background:rgba(200,51,58,0.85);color:#fff;font-size:13px;line-height:1;padding:0;z-index:2;opacity:0;transition:opacity 0.15s}
-  .card:hover .card-del{opacity:1}
-  .bulk-preview{border:1px solid #e0e0e0;border-radius:6px;padding:8px 10px;font-size:12px;max-height:180px;overflow-y:auto;background:#fafafa;line-height:1.7}
-  .bulk-preview .over{color:#c8333a;font-weight:600}
-  .prefix-preview{font-size:11px;color:#666;font-family:monospace;margin-top:3px;word-break:break-all}
-  .card .cn-input{width:52px;padding:2px 4px;border:1px solid transparent;border-radius:4px;font-size:13px;font-weight:700;color:#c8333a;font-family:inherit;background:transparent}
-  .card .cn-input:hover{border-color:#ddd;background:#fff}
-  .card .cn-input:focus{border-color:#c8333a;background:#fff;outline:none}
-  .card.flash{outline:3px solid #d97706;outline-offset:2px;transition:outline 0.2s}
+  body{font:14px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--p);color:var(--t);padding:20px;max-width:1500px;margin:0 auto}
+  h1{font-size:22px;font-weight:700}
+  h1 small{font-size:12px;font-weight:500;color:var(--t2);margin-left:8px}
+  .sub{color:var(--t2);margin:2px 0 16px}
+  .panel{background:#fff;border:1px solid var(--l);border-radius:10px;padding:14px;margin-bottom:14px}
+  input[type=text],input[type=search],select{padding:9px 11px;border:1px solid #cfc7c9;border-radius:7px;font:inherit;background:#fff;color:inherit;width:100%}
+  input:focus-visible,select:focus-visible,button:focus-visible,.sw:focus-visible{outline:2px solid var(--b);outline-offset:1px}
+  button{padding:9px 15px;border:1px solid #cfc7c9;border-radius:7px;background:#fff;color:var(--t);font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
+  button:hover:not(:disabled){background:#f3eff0}
+  button.gl{background:var(--b);border-color:var(--b);color:#fff}
+  button.gl:hover:not(:disabled){background:#761522}
+  button:disabled{opacity:.5;cursor:default}
+  .serije{max-height:300px;overflow:auto;margin-top:10px;border:1px solid var(--l);border-radius:7px}
+  .serije button{display:flex;justify-content:space-between;gap:12px;width:100%;border:0;border-bottom:1px solid #f0ebec;border-radius:0;font-weight:500;text-align:left}
+  .serije button:last-child{border-bottom:0}
+  .serije span{color:var(--t2);font-weight:400;font-size:13px}
+  .red{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+  .red label{font-size:12px;color:var(--t2);display:block;margin-bottom:3px}
+  .kv{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--t)!important;margin:0!important;padding:9px 0;cursor:pointer}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+  .k{background:#fff;border:1px solid var(--l);border-radius:9px;overflow:hidden;position:relative}
+  .k.van{opacity:.4}
+  .k .sl{height:170px;display:flex;background:#fff}
+  .k .sl>div{flex:1;min-width:0;display:flex;align-items:center;justify-content:center}
+  .k .sl img.pr{max-width:100%;height:165px;object-fit:contain}
+  .sw{width:80px;height:80px;border-radius:8px;overflow:hidden;position:relative;border:1px solid var(--l);cursor:pointer;padding:0;background:#fff}
+  .sw img{position:absolute;max-width:none}
+  .sw.nema{border:1.5px dashed #b9aeb1;font-size:12px;font-weight:600;color:var(--t2);white-space:normal;line-height:1.25}
+  .k .in{padding:8px 10px 10px;border-top:1px solid #f0ebec}
+  .k .in input[type=text]{padding:5px 7px;font-size:13px;margin-top:4px}
+  .k .br{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--t2)}
+  .k .br b{font-size:15px;color:var(--t)}
+  .zn{font-size:12px;font-weight:600;color:var(--paz)}
+  .modal{position:fixed;inset:0;background:rgba(30,20,22,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+  .modal.on{display:flex}
+  .mo{background:#fff;border-radius:12px;max-width:760px;width:100%;max-height:94vh;overflow:auto;padding:16px}
+  .mo h2{font-size:16px;margin-bottom:4px}
+  .thumbs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+  .thumbs button{padding:2px;height:78px}
+  .thumbs button.on{border:2px solid var(--b)}
+  .thumbs img{height:70px;display:block}
+  #plat{max-width:100%;max-height:52vh;cursor:crosshair;border:1px solid var(--l);border-radius:7px;display:block}
+  .tok{height:6px;background:#eee;border-radius:3px;overflow:hidden;margin-top:10px;display:none}
+  .tok i{display:block;height:100%;width:0;background:var(--ok)}
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#2a2325;color:#fff;padding:10px 18px;border-radius:8px;z-index:99;max-width:90vw}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 </head>
 <body>
-
-<h1 style="display:flex;align-items:center;gap:14px">
-  <img src="../gr-logo.png" alt="Golden Rose" style="height:40px;width:auto;filter:brightness(0)" />
-  <span>Nijanse Tool</span>
-  <span class="badge">v4.7 ⚡</span>
-</h1>
-<div class="sub">Toplu thumbnail download · auto-rename · za Shopify · <span style="color:#1a8a4a;font-weight:600">⚡ Cloudflare Worker</span> · <span style="color:#1a8a4a;font-weight:600">🗜️ Auto-kompresija</span></div>
-
-<div class="help">
-  <b>💡 Kako se koristi:</b>
-  <br>1. Kopiraj <b>link proizvoda</b> sa <code>goldenrose.com.tr</code> i zalijepi ga dole
-  <br>2. Klikni <b>"🔍 Analiziraj"</b> — alat sam pronađe SVE nijanse <b>(radi i kad ID-evi slika nisu redom!)</b>
-  <br>3. Provjeri slike — pogrešnu nijansu ukloni klikom na <b>✕</b> u uglu kartice
-  <br>4. Upiši imena pod slike, ili sva odjednom u <b>"📝 Bulk imena"</b> (jedno ime po redu)
-  <br>5. <b>(opciono)</b> Uključi <b>"🗜️ Kompresija"</b> ako želiš manje fajlove
-  <br>6. Klikni <b>"💾 Preuzmi sve (ZIP)"</b>
-  <br><br><b>📦 ZIP sadrži 3 odvojene foldere:</b>
-  <br>🖼️ <b>Zoom_Velika</b> — velike slike za Shopify glavni proizvod — <code>"Matte Crayon 01 Nude.jpg"</code>
-  <br>📸 <b>Middle_Srednja</b> — srednje slike (thumbnail) — <code>"Matte Crayon 01 Nude.jpg"</code>
-  <br>🎨 <b>Swatch_Atributi</b> — male slike za color varijante — <b>PNG</b>, ime <code>"crayon-01.png"</code> (prefix možeš promijeniti prije downloada)
-  <br><br><b>🎁 Bonus:</b> Imena i swatch prefix se pamte za istu seriju · stari način (početni ID + broj) je pod <b>"⚙️ Manuel"</b>
-</div>
+<h1>Nijanse<small>v5.0</small></h1>
+<div class="sub" id="opis">Učitavam katalog…</div>
 
 <div class="panel">
-  <h2>🔗 Učitavanje sa linka proizvoda</h2>
-  <div class="row">
-    <div class="field wide" style="flex:4">
-      <label>Link proizvoda (goldenrose.com.tr)</label>
-      <input type="url" id="productUrl" placeholder="https://www.goldenrose.com.tr/en/product/210/lips-lip-pencil-matte-lipstick-crayon/1" />
-    </div>
-    <div class="field wide">
-      <label>Ime serije</label>
-      <input type="text" id="serija" placeholder="auto — popuni se sa stranice" />
-    </div>
-    <div>
-      <button onclick="analyzeUrl()">🔍 Analiziraj</button>
-    </div>
-  </div>
-  <div style="margin-top:10px">
-    <button class="sm btn-grey" onclick="toggleManualMode()">⚙️ Manuel (napredni: raspon ID-eva)</button>
-  </div>
-  <div id="manualMode" style="display:none;margin-top:10px;padding-top:10px;border-top:1px dashed #e0e0e0">
-    <div class="row">
-      <div class="field tiny">
-        <label>Početni ID slike</label>
-        <input type="number" id="startId" placeholder="5118" />
-      </div>
-      <div class="field tiny">
-        <label>Početni broj nijanse</label>
-        <input type="number" id="startNum" placeholder="51" />
-      </div>
-      <div class="field tiny">
-        <label>Broj nijansi</label>
-        <input type="number" id="count" placeholder="4" min="1" max="200" />
-      </div>
-      <div>
-        <button onclick="loadShades()">Učitaj</button>
-      </div>
-    </div>
-    <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-      <small style="color:#888;font-size:11px">Brzi presets:</small>
-      <button class="sm btn-grey" onclick="preset('Sparkle Glow Eyeshadow', 5118, 51, 4)">Sparkle Glow (5118, 51, 4)</button>
-      <button class="sm btn-grey" onclick="preset('Keratin Nail Color', 4170, 1, 80)">Keratin (4170, 01, 80)</button>
-    </div>
-  </div>
+  <input type="search" id="trazi" placeholder="Serija, nijansa, barkod ili kataloški broj" autocomplete="off" oninput="crtajSerije()" />
+  <div class="serije" id="serije"></div>
 </div>
 
-<div id="pastePanel" class="panel" style="display:none">
-  <h2>📋 Ručno: zalijepi kod stranice</h2>
-  <div class="help" style="margin-bottom:10px">
-    Automatsko čitanje nije uspjelo. Uradi ovako:
-    <br>1. Otvori link proizvoda u novom tabu
-    <br>2. Pritisni <code>Ctrl+U</code> (prikaz izvornog koda stranice)
-    <br>3. <code>Ctrl+A</code> pa <code>Ctrl+C</code> (označi sve i kopiraj)
-    <br>4. Zalijepi ovdje i klikni <b>"Analiziraj kod"</b>
-    <br><b>Više stranica boja?</b> (link se završava na <code>/1</code>, <code>/2</code>...) — zalijepi kod SVAKE stranice u isto polje, jedan ispod drugog
-  </div>
-  <textarea id="pageSource" rows="7" placeholder="&lt;html&gt;..."></textarea>
-  <div class="row" style="margin-top:8px">
-    <button onclick="analyzePasted()">Analiziraj kod</button>
-    <button class="sm btn-grey" onclick="document.getElementById('pastePanel').style.display='none'">Zatvori</button>
-  </div>
-</div>
-
-<div id="savedPanel" class="panel" style="display:none">
-  <h2>📚 Sačuvane serije (klikni za učitavanje)</h2>
-  <div class="saved-list" id="savedList"></div>
-</div>
-
-<div id="loading" class="loading">
-  <span class="spinner"></span>
-  <span id="loadingText">Učitavam slike...</span>
-  <div class="progress show"><div class="progress-bar" id="progressBar"></div></div>
-</div>
-
-<div id="resultsBar" class="results-bar" style="display:none">
-  <div class="stats">
-    <span class="num" id="statTotal">0</span> nijansi · 
-    <span style="color:#1a8a4a">✓ <span id="statOk">0</span></span> · 
-    <span style="color:#c8333a">✗ <span id="statErr">0</span></span> · 
-    <span style="color:#888">Imenovano: <span id="statNamed">0</span></span>
-  </div>
-  <div class="actions">
-    <button class="sm btn-orange" onclick="autoFillFromMemory()">🔄 Iz memorije</button>
-    <button class="sm btn-blue" onclick="copyAllUrls()">📋 Kopiraj URL-ove</button>
-    <button class="sm btn-grey" onclick="clearAll()">🗑 Očisti</button>
-    <button class="btn-green" onclick="downloadZip()">💾 Preuzmi sve (ZIP)</button>
-  </div>
-</div>
-
-<!-- ── NOVO: Kompresija kontrole ── -->
-<div id="compressPanel" class="compress-panel" style="display:none">
-  <div class="compress-header">
-    <label class="compress-toggle">
-      <input type="checkbox" id="chkCompress" onchange="toggleCompress()" />
-      <span>🗜️ Kompresija slika</span>
-    </label>
-    <div id="compressControls" class="compress-controls disabled">
-      <div class="quality-presets">
-        <button type="button" class="qp" data-q="85" onclick="setQuality(85)">Visok</button>
-        <button type="button" class="qp active" data-q="75" onclick="setQuality(75)">Srednji</button>
-        <button type="button" class="qp" data-q="60" onclick="setQuality(60)">Jak</button>
-      </div>
-      <input type="range" id="qualitySlider" class="quality-slider" min="30" max="95" value="75" oninput="updateQuality(this.value)" />
-      <span class="quality-display"><span id="qualityVal">75</span>%</span>
+<div id="rad" style="display:none">
+  <div class="panel">
+    <div class="red">
+      <div style="flex:2;min-width:220px"><label for="ime">Ime serije (u imenu fajla)</label><input type="text" id="ime" oninput="zapamti()" /></div>
+      <div style="flex:1;min-width:180px"><label for="pref">Prefiks swatcha za Shopify</label><input type="text" id="pref" oninput="zapamti();primjer()" /></div>
+      <label class="kv"><input type="checkbox" id="cZ" checked /> Velike 1000×1000</label>
+      <label class="kv"><input type="checkbox" id="cM" checked /> Srednje 500×500</label>
+      <label class="kv"><input type="checkbox" id="cS" checked /> Swatchevi PNG</label>
+      <label class="kv"><input type="checkbox" id="cB" /> Slike po barkodu (B2B)</label>
+      <button class="gl" id="dugmeZip" onclick="preuzmi()">Preuzmi ZIP</button>
     </div>
+    <div class="sub" id="primjer" style="margin:8px 0 0"></div>
+    <div class="tok" id="tok"><i></i></div>
   </div>
-  <div class="compress-info" id="compressInfo" style="display:none">
-    <span>📏 Dimenzije: <b>nepromijenjene</b> (1000x1000)</span>
-    <span>📦 Format: <b>JPEG</b> <span style="color:#888">(samo Zoom/Middle — Swatch je PNG, bez kompresije)</span></span>
-    <span>💾 Tipična ušteda: <b id="estSavings">~70%</b> manji fajl</span>
-  </div>
+  <div class="grid" id="grid"></div>
 </div>
 
-<div id="formatBar" class="results-bar" style="display:none;background:#fff5f5;border-color:#fbb">
-  <div style="font-size:12px;color:#704c00">
-    <b>📦 Formati u ZIP-u:</b>
+<div class="modal" id="modal" onclick="if(event.target===this)zatvori()"><div class="mo">
+  <h2 id="mNaslov"></h2>
+  <div class="sub" style="margin:0">Izaberi sliku, pa klikni na mjesto gdje se boja najbolje vidi.</div>
+  <div class="thumbs" id="thumbs"></div>
+  <canvas id="plat" onclick="uzmiBoju(event)"></canvas>
+  <div class="red" style="margin-top:12px;align-items:center">
+    <div id="mPregled"></div>
+    <label class="kv"><input type="checkbox" id="mPuna" onchange="punaBoja()" /> Puna boja bez teksture</label>
+    <label class="kv" id="mSveRed"><input type="checkbox" id="mSve" /> <span id="mSveTxt"></span></label>
+    <div style="margin-left:auto;display:flex;gap:8px"><button onclick="zatvori()">Odustani</button><button class="gl" onclick="potvrdi()">Sačuvaj swatch</button></div>
   </div>
-  <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">
-    <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:12px">
-      <input type="checkbox" id="chkZoom" checked />
-      <span>🖼️ Zoom (velika)</span>
-      <span style="color:#888;font-size:10px">/zoom/</span>
-    </label>
-    <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:12px">
-      <input type="checkbox" id="chkMiddle" checked />
-      <span>📸 Middle (srednja)</span>
-      <span style="color:#888;font-size:10px">/middle/</span>
-    </label>
-    <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:12px">
-      <input type="checkbox" id="chkSwatch" checked />
-      <span>🎨 Swatch (atributi)</span>
-      <span style="color:#888;font-size:10px">/kind/ · PNG</span>
-    </label>
-    <div class="field" style="flex:0 1 260px;min-width:200px">
-      <label>🎨 Swatch prefix (za Shopify match)</label>
-      <input type="text" id="swatchPrefix" oninput="updateSwatchPreview()" onblur="saveSwatchPrefix()" placeholder="crayon" />
-      <div class="prefix-preview" id="swatchPreview"></div>
-    </div>
-  </div>
-</div>
-
-<div id="bulkPanel" class="panel" style="display:none">
-  <h2>📝 Bulk imena — jedno ime po redu</h2>
-  <div class="row" style="align-items:stretch">
-    <div class="field wide">
-      <label>Imena (red 1 → prva nijansa, red 2 → druga...)</label>
-      <textarea id="bulkNames" rows="7" oninput="updateBulkPreview()" placeholder="Nude&#10;Coral&#10;Ruby&#10;..."></textarea>
-    </div>
-    <div class="field wide">
-      <label>Pregled</label>
-      <div class="bulk-preview" id="bulkPreview"><span style="color:#aaa">Upiši imena lijevo — ovdje vidiš koje ime ide na koju nijansu...</span></div>
-    </div>
-  </div>
-  <div class="row" style="margin-top:8px">
-    <button class="btn-green" onclick="applyBulkNames()">✔ Primijeni imena</button>
-  </div>
-  <div class="row" style="margin-top:12px;padding-top:10px;border-top:1px dashed #e0e0e0">
-    <div class="field wide">
-      <label>➕ Nedostaje nijansa? Zalijepi link slike ili ID (desni klik na sliku boje → "Kopiraj adresu slike")</label>
-      <input type="text" id="extraIds" placeholder="https://www.goldenrose.com.tr/img/product/kind/5123.jpg — ili samo: 5123, 5124" />
-    </div>
-    <div>
-      <button class="btn-blue" onclick="addExtraShades()">➕ Dodaj</button>
-    </div>
-  </div>
-</div>
-
-<div id="numWarning" style="display:none;background:#fdeaea;border:2px solid #c8333a;border-radius:8px;padding:10px 14px;margin-bottom:10px;font-size:13px;color:#8a1f24;line-height:1.5">
-  <b>⚠ PAŽNJA: brojevi nijansi su POGOĐENI redom (1, 2, 3...)</b> — nisu pročitani sa stranice!
-  Ako na sajtu postoje ukinute boje, numeracija se pomjera i <b>fajlovi neće odgovarati Shopify varijantama</b>.
-  Uporedi sa sajtom i ispravi brojeve direktno na karticama — <b>ispravke se pamte</b> za ovu seriju.
-</div>
-
-<div id="grid" class="grid"></div>
-
-<div id="empty" class="empty">
-  <div class="ic">🌈</div>
-  <div>Učitaj nijanse iznad da počneš</div>
-</div>
-
-<div id="lightbox" class="lightbox" onclick="closeLightbox()">
-  <button class="close" onclick="closeLightbox()">×</button>
-  <img id="lightboxImg" src="" alt="" />
-</div>
-
-<!-- JSZip CDN -->
-<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+</div></div>
 
 <script>
-const BASE_URL = 'https://www.goldenrose.com.tr/img/product/zoom/';
-// 🚀 Cloudflare Worker proxy — koristi se i za slike (ZIP) i za čitanje HTML-a stranice proizvoda
-const PROXY_URL = 'https://gr-proxy.tugay-goldenrose.workers.dev/?url=';
-let currentShades = []; // {imgId, colorNum, serija, name, status}
-let currentSerija = '';
+const SAJT='https://shop.goldenrose.com.tr/', PROXY='https://gr-proxy.tugay-goldenrose.workers.dev/?url=';
+const el=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const slikaUrl=(id,v)=>SAJT+'x-'+id+'-'+v+'.jpg';
+let KAT=[], SER=[], S=null;       // S = otvorena serija {ime, st:[nijanse]}
+let M=null;                       // otvoren izbor boje {n, i, w}
 
-// LocalStorage helpers
-function loadSaved(){
-  try { return JSON.parse(localStorage.getItem('gr-nijanse-data') || '{}'); }
-  catch(e){ return {}; }
-}
-function saveData(serija, namesByImgId){
-  const data = loadSaved();
-  if(!data[serija]) data[serija] = {names:{}, lastUsed: Date.now()};
-  data[serija].names = {...data[serija].names, ...namesByImgId};
-  data[serija].lastUsed = Date.now();
-  localStorage.setItem('gr-nijanse-data', JSON.stringify(data));
-}
-function deleteSerija(serija){
-  const data = loadSaved();
-  delete data[serija];
-  localStorage.setItem('gr-nijanse-data', JSON.stringify(data));
-  renderSavedList();
-}
+function toast(t,ms){ const d=document.createElement('div'); d.className='toast'; d.textContent=t; document.body.appendChild(d); setTimeout(()=>d.remove(),ms||2600); }
+// ── memorija: isti ključ kao v4.7, pa stari prefiksi serija ostaju ──
+function mem(){ try{ return JSON.parse(localStorage.getItem('gr-nijanse-data')||'{}'); }catch(e){ return {}; } }
+function memSpremi(f){ const d=mem(); d[S.kljuc]=d[S.kljuc]||{names:{}}; f(d[S.kljuc]); d[S.kljuc].lastUsed=Date.now(); try{ localStorage.setItem('gr-nijanse-data',JSON.stringify(d)); }catch(e){} }
+function slug(s){ const m={'đ':'dj','Đ':'dj','ı':'i','İ':'i','ß':'ss','æ':'ae','Æ':'ae','ø':'o','Ø':'o','ł':'l','Ł':'l'};
+  return String(s).replace(/[đĐıİßæÆøØłŁ]/g,c=>m[c]).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,''); }
+// "01 Bubble Gum" → {br:'01', ime:'Bubble Gum'} · "Natural 5" → {br:'', ime:'Natural 5'}
+function podijeli(n){ const m=String(n||'').trim().match(/^(\d{1,3})\b[\s.\-]*(.*)$/); return m?{br:m[1].padStart(2,'0'),ime:m[2].trim()}:{br:'',ime:String(n||'').trim()}; }
+const oznaka=n=>n.br||slug(n.ime)||n.b;
+// Tanak trag olovke nema dovoljno velik kvadrat za teksturu, pa ide puna boja.
+const puna=w=>!!w&&(w.f===1||(w.f!==0&&w.k<70));
 
-// ── NOVO: Kompresija preferences ──
-function loadCompressPref(){
-  try {
-    return JSON.parse(localStorage.getItem('gr-nijanse-compress') || '{"enabled":false,"quality":75}');
-  } catch(e){ return {enabled:false, quality:75}; }
+async function start(){
+  try{
+    const r=await fetch('katalog.json',{cache:'no-cache'}); if(!r.ok) throw new Error('HTTP '+r.status);
+    const d=await r.json(); KAT=d.p; const g=new Map();
+    KAT.forEach(p=>{ const k=p.s||p.a||p.u.replace(/-/g,' '); if(!g.has(k)) g.set(k,[]); if(!g.get(k).some(x=>x.b===p.b)) g.get(k).push(p); });
+    SER=[...g].map(([ime,st])=>({ime,st})).sort((a,b)=>a.ime.localeCompare(b.ime));
+    el('opis').textContent=`${KAT.length} proizvoda u ${SER.length} serija · izvor shop.goldenrose.com.tr, pročitano ${d.kad.split('-').reverse().join('.')}.`;
+    crtajSerije();
+  }catch(e){ el('opis').textContent='Katalog se nije učitao ('+e.message+'). Osvježi stranicu.'; }
 }
-function saveCompressPref(){
-  const pref = {
-    enabled: document.getElementById('chkCompress').checked,
-    quality: parseInt(document.getElementById('qualitySlider').value)
-  };
-  localStorage.setItem('gr-nijanse-compress', JSON.stringify(pref));
+function crtajSerije(){
+  const t=el('trazi').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const l=SER.filter(s=>{ if(!t.length) return true; const h=(s.ime+' '+s.st.map(p=>p.n+' '+p.b+' '+p.k).join(' ')).toLowerCase(); return t.every(x=>h.includes(x)); });
+  el('serije').innerHTML=l.map(s=>{ const w=s.st.filter(p=>p.w).length;
+    return `<button onclick="otvori(${SER.indexOf(s)})">${esc(s.ime)}<span>${s.st.length} ${s.st.length===1?'proizvod':'nijansi'} · ${w===s.st.length?'svi swatchevi spremni':w?`${w} swatcheva spremno`:'bez swatcha'}</span></button>`; }).join('')
+    ||'<div style="padding:16px;text-align:center;color:var(--t2)">Nema rezultata</div>';
 }
+function otvori(ix){
+  const s=SER[ix], m=mem()[s.ime]||{};
+  S={kljuc:s.ime, st:s.st.map(p=>{ const d=podijeli(p.n), r=(m.sw||{})[p.b];
+    return {b:p.b,k:p.k,i:p.i,p:p.p||0,br:d.br,ime:(m.names||{})[p.b]!=null?m.names[p.b]:d.ime,w:r||p.w||null,rucno:!!r,on:true}; })
+    .sort((a,b)=>(parseInt(a.br)||9999)-(parseInt(b.br)||9999)||a.ime.localeCompare(b.ime))};
+  el('ime').value=m.ime||s.ime; el('pref').value=m.swatchPrefix||slug(s.ime);
+  el('rad').style.display=''; crtaj(); primjer(); el('rad').scrollIntoView({behavior:'smooth'});
+}
+function zapamti(){ memSpremi(d=>{ d.ime=el('ime').value.trim(); d.swatchPrefix=slug(el('pref').value); d.names=d.names||{}; S.st.forEach(n=>{ d.names[n.b]=n.ime; }); }); }
+function primjer(){
+  const n=S.st.filter(x=>x.on), bez=n.filter(x=>!x.w).length;
+  el('primjer').textContent=`${n.length} izabrano`+(bez?` · ${bez} bez swatcha, klikni na prazno polje i pokaži boju`:' · svi imaju swatch')+(n[0]?` · primjer: ${swIme(n[0])}`:'');
+}
+const swIme=n=>`${slug(el('pref').value)||'swatch'}-${oznaka(n)}.png`;
+function swHTML(n,vel){
+  const w=n.w, z=vel||80;
+  if(!w) return '';
+  if(!n.rucno&&!w.nov) return `<img src="sw/${esc(n.b)}.jpg" alt="" style="width:${z}px;left:0;top:0">`;
+  if(puna(w)) return `<div style="width:100%;height:100%;background:${esc(w.h)}"></div>`;
+  const s=1000/w.k*z; return `<img src="${slikaUrl(n.i[w.i],'O')}" alt="" style="width:${s}px;left:${-w.x/w.k*z}px;top:${-w.y/w.k*z}px">`;
+}
+function crtaj(){
+  el('grid').innerHTML=S.st.map((n,i)=>`<div class="k ${n.on?'':'van'}">
+    <div class="sl"><div>${n.i.length?`<img class="pr" loading="lazy" src="slike/${esc(n.b)}.jpg" alt="">`:'Nema slike'}</div>
+      <div><button class="sw ${n.w?'':'nema'}" onclick="izaberi(${i})" title="Promijeni swatch" ${n.i.length?'':'disabled'}>${n.w?swHTML(n):'Pokaži boju'}</button></div></div>
+    <div class="in"><div class="br"><b>${esc(n.br||'—')}</b><label style="cursor:pointer"><input type="checkbox" ${n.on?'checked':''} onchange="ukljuci(${i},this.checked)"> u ZIP</label></div>
+      <input type="text" value="${esc(n.ime)}" placeholder="Ime nijanse" oninput="S.st[${i}].ime=this.value.trim();zapamti()">
+      <div class="br" style="margin-top:5px"><span>${esc(n.k)}</span>${n.w&&n.w.d&&!n.rucno?'<span class="zn">Provjeri boju</span>':''}</div>
+      <div class="br">${esc(n.b)}</div></div></div>`).join('');
+}
+function ukljuci(i,v){ S.st[i].on=v; crtaj(); primjer(); }
 
-function toggleCompress(){
-  const enabled = document.getElementById('chkCompress').checked;
-  const ctrls = document.getElementById('compressControls');
-  const info = document.getElementById('compressInfo');
-  if(enabled){
-    ctrls.classList.remove('disabled');
-    info.style.display = 'flex';
-  } else {
-    ctrls.classList.add('disabled');
-    info.style.display = 'none';
-  }
-  saveCompressPref();
+// ── izbor boje klikom ─────────────────────────────────────────────────────────
+function ucitaj(url){ return new Promise((ok,ne)=>{ const i=new Image(); i.crossOrigin='anonymous'; const t=setTimeout(()=>ne(new Error('predugo')),20000);
+  i.onload=()=>{ clearTimeout(t); ok(i); }; i.onerror=()=>{ clearTimeout(t); ne(new Error('slika nije stigla')); }; i.src=PROXY+encodeURIComponent(url); }); }
+function izaberi(i){
+  const n=S.st[i], bez=S.st.filter((x,j)=>j!==i&&!x.w).length; M={n:i,i:n.w?n.w.i:n.p,w:n.w?{...n.w}:null};
+  el('mNaslov').textContent=[S.kljuc,n.br,n.ime].filter(Boolean).join(' ');
+  el('mSveRed').style.display=bez?'':'none'; el('mSve').checked=!!bez&&!n.w; el('mSveTxt').textContent=`Isto mjesto i za ostale bez swatcha (${bez})`;
+  el('mPuna').checked=puna(M.w); el('modal').classList.add('on'); pokaziSliku(M.i);
 }
+async function pokaziSliku(ix){
+  M.i=ix; const n=S.st[M.n], moj=M;
+  el('thumbs').innerHTML=n.i.map((s,j)=>`<button class="${j===ix?'on':''}" onclick="pokaziSliku(${j})" aria-label="Slika ${j+1}"><img src="${slikaUrl(s,'K')}" alt=""></button>`).join('');
+  try{ const im=await ucitaj(slikaUrl(n.i[ix],'O')); if(M!==moj||M.i!==ix) return; M.im=im; platno(); }
+  catch(e){ toast('Slika se nije učitala, pokušaj ponovo'); }
+}
+function platno(){
+  const c=el('plat'), im=M.im; c.width=im.naturalWidth; c.height=im.naturalHeight; const x=c.getContext('2d'); x.drawImage(im,0,0);
+  if(M.w&&M.w.i===M.i){ const f=c.width/1000; x.lineWidth=2; x.strokeStyle='#fff'; x.strokeRect(M.w.x*f-1,M.w.y*f-1,M.w.k*f+2,M.w.k*f+2); x.strokeStyle='#000'; x.strokeRect(M.w.x*f-3,M.w.y*f-3,M.w.k*f+6,M.w.k*f+6); }
+  el('mPregled').innerHTML=M.w?`<div class="sw" style="cursor:default">${swHTML({...S.st[M.n],w:M.w})}</div>`:'';
+}
+function medijan(im,x,y,k){
+  const c=document.createElement('canvas'); c.width=c.height=Math.max(1,Math.round(k)); const g=c.getContext('2d'); g.drawImage(im,x,y,k,k,0,0,c.width,c.height);
+  const d=g.getImageData(0,0,c.width,c.height).data, r=[[],[],[]]; for(let i=0;i<d.length;i+=4) for(let j=0;j<3;j++) r[j].push(d[i+j]);
+  return '#'+r.map(a=>a.sort((p,q)=>p-q)[a.length>>1].toString(16).padStart(2,'0')).join('');
+}
+// Kvadrat oko klika raste dok je boja ista kao u sredini, pa rub ambalaže ne uđe u swatch.
+function oko(im,cx,cy){
+  const W=im.naturalWidth,H=im.naturalHeight,c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'); g.drawImage(im,0,0);
+  const d=g.getImageData(0,0,W,H).data, sr=medijan(im,Math.max(0,cx-2),Math.max(0,cy-2),5), b=[1,3,5].map(i=>parseInt(sr.substr(i,2),16));
+  const isto=(x,y)=>{ const i=(y*W+x)*4; return Math.abs(d[i]-b[0])+Math.abs(d[i+1]-b[1])+Math.abs(d[i+2]-b[2])<75; };
+  let r=3; for(;r<90;r++){ let n=0,u=0; for(let t=-r;t<=r;t+=2) for(const [x,y] of [[cx+t,cy-r],[cx+t,cy+r],[cx-r,cy+t],[cx+r,cy+t]]){ u++; if(x>=0&&y>=0&&x<W&&y<H&&isto(x,y)) n++; } if(n/u<.85) break; }
+  r=Math.max(3,r-1); return {x:Math.max(0,cx-r),y:Math.max(0,cy-r),k:Math.min(2*r,W,H)};
+}
+function izMjesta(im,i,rx,ry,f){
+  const W=im.naturalWidth, o=oko(im,Math.round(rx*W),Math.round(ry*W));
+  const w={i,x:Math.round(o.x/W*1000),y:Math.round(o.y/W*1000),k:Math.max(4,Math.round(o.k/W*1000)),h:medijan(im,o.x,o.y,o.k)}; if(f!=null) w.f=f; return w;
+}
+function uzmiBoju(e){
+  if(!M||!M.im) return; const c=el('plat'), r=c.getBoundingClientRect(), W=c.width;
+  M.rx=(e.clientX-r.left)/r.width; M.ry=(e.clientY-r.top)/r.width; M.w=izMjesta(M.im,M.i,M.rx,M.ry); M.w.nov=1; el('mPuna').checked=puna(M.w); platno();
+}
+function punaBoja(){ if(M.w){ M.w.nov=1; M.w.f=el('mPuna').checked?1:0; platno(); } }
+function zatvori(){ el('modal').classList.remove('on'); M=null; }
+async function potvrdi(){
+  if(!M.w){ toast('Prvo klikni na boju'); return; }
+  const m=M, n=S.st[m.n], seBira=m.rx!=null, sve=el('mSve').checked&&seBira, ost=sve?S.st.filter(x=>x!==n&&!x.w&&x.i[m.i]):[];
+  delete m.w.nov; n.w=m.w; if(seBira||m.w.f!=null) n.rucno=true; zatvori(); let pao=0;
+  if(ost.length){ toast(`Uzimam boju za još ${ost.length} nijansi…`);
+    await redom(ost,6,async x=>{ try{ x.w=izMjesta(await ucitaj(slikaUrl(x.i[m.i],'O')),m.i,m.rx,m.ry,m.w.f); x.rucno=true; }catch(e){ pao++; } }); }
+  memSpremi(d=>{ d.sw=d.sw||{}; S.st.forEach(x=>{ if(x.rucno) d.sw[x.b]=x.w; }); });
+  crtaj(); primjer(); toast(pao?`Sačuvano, ali ${pao} slika nije stiglo. Ponovi za njih.`:'Swatch sačuvan');
+}
+async function redom(l,n,f){ const q=l.slice(); await Promise.all(Array.from({length:n},async()=>{ while(q.length) await f(q.shift()); })); }
 
-function setQuality(q){
-  document.getElementById('qualitySlider').value = q;
-  updateQuality(q);
-  // Update active preset button
-  document.querySelectorAll('.qp').forEach(b=>{
-    b.classList.toggle('active', parseInt(b.dataset.q) === q);
+// ── izrada fajlova ────────────────────────────────────────────────────────────
+const uBlob=(c,t,q)=>new Promise(r=>c.toBlob(r,t,q));
+// Slike su naše kopije sa istog servera (osvjezi.py): proizvod na bijelom kvadratu 1000 px i swatch 200 px.
+function lokalna(url){ return new Promise((ok,ne)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=()=>ne(new Error('nema '+url)); i.src=url; }); }
+function naPlatno(im,z){ const c=document.createElement('canvas'); c.width=c.height=z; const k=c.getContext('2d'); k.fillStyle='#fff'; k.fillRect(0,0,z,z); k.imageSmoothingQuality='high'; k.drawImage(im,0,0,z,z); return c; }
+async function swPlatno(n){
+  const w=n.w; if(!n.rucno) return naPlatno(await lokalna('sw/'+n.b+'.jpg'),200);
+  const c=document.createElement('canvas'); c.width=c.height=200; const k=c.getContext('2d');
+  if(puna(w)){ k.fillStyle=w.h; k.fillRect(0,0,200,200); return c; }
+  const im=await ucitaj(slikaUrl(n.i[w.i],'O')), f=im.naturalWidth/1000; k.imageSmoothingQuality='high'; k.drawImage(im,w.x*f,w.y*f,w.k*f,w.k*f,0,0,200,200); return c;
+}
+async function preuzmi(){
+  const l=S.st.filter(n=>n.on), z=el('cZ').checked, m=el('cM').checked, s=el('cS').checked, b=el('cB').checked;
+  if(!l.length||!(z||m||s||b)){ toast('Izaberi bar jednu nijansu i jednu vrstu slika'); return; }
+  const ime=(el('ime').value.trim()||S.kljuc).replace(/[\\/:*?"<>|]/g,' ').replace(/\s+/g,' ').trim(), ozn=l.map(oznaka), dupli=ozn.filter((x,i)=>ozn.indexOf(x)!==i);
+  if(dupli.length&&!confirm(`Broj ${[...new Set(dupli)].join(', ')} se ponavlja u ovoj seriji. Uz takve fajlove dodajem barkod. Nastaviti?`)) return;
+  const d=el('dugmeZip'), t=el('tok'); d.disabled=true; t.style.display='block'; const zip=new JSZip(), nije=[]; let gotovo=0;
+  await redom(l,5,async n=>{
+    const o=oznaka(n), dod=dupli.includes(o)?' '+n.b:'', cisto=n.ime.replace(/[\\/:*?"<>|]/g,' ').trim(), naziv=[ime,n.br,cisto].filter(Boolean).join(' ')+dod;
+    if(z||m||b){ try{ if(!n.i.length) throw 0; const im=await lokalna('slike/'+n.b+'.jpg');
+      if(z||b){ const v=await (await fetch('slike/'+n.b+'.jpg')).blob(); if(z) zip.file('Zoom_Velika/'+naziv+'.jpg',v); if(b) zip.file('Barkod/'+n.b+'.jpg',v); }
+      if(m) zip.file('Middle_Srednja/'+naziv+'.jpg',await uBlob(naPlatno(im,500),'image/jpeg',.88)); }catch(e){ nije.push((n.br||n.ime)+' slika'); } }
+    if(s){ try{ if(!n.w) throw 0; zip.file('Swatch_Atributi/'+swIme(n).replace('.png',(dod?'-'+n.b:'')+'.png'),await uBlob(await swPlatno(n),'image/png')); }catch(e){ nije.push((n.br||n.ime)+' swatch'); } }
+    gotovo++; t.firstElementChild.style.width=Math.round(gotovo/l.length*100)+'%';
   });
+  const a=document.createElement('a'); a.href=URL.createObjectURL(await zip.generateAsync({type:'blob'})); a.download=ime.replace(/[^\w]+/g,'_')+'_'+new Date().toISOString().slice(0,10)+'.zip'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  zapamti(); d.disabled=false; t.style.display='none'; t.firstElementChild.style.width='0';
+  toast(nije.length?`ZIP je preuzet, ali nedostaje: ${nije.slice(0,6).join(', ')}${nije.length>6?` i još ${nije.length-6}`:''}`:`ZIP je preuzet, ${l.length} nijansi`,nije.length?9000:3000);
 }
-
-function updateQuality(q){
-  document.getElementById('qualityVal').textContent = q;
-  // Estimate savings (rough)
-  let savings;
-  if(q >= 90) savings = '~30%';
-  else if(q >= 80) savings = '~50%';
-  else if(q >= 70) savings = '~65%';
-  else if(q >= 55) savings = '~75%';
-  else savings = '~85%';
-  document.getElementById('estSavings').textContent = savings + ' manji fajl';
-  // Update active preset state
-  document.querySelectorAll('.qp').forEach(b=>{
-    b.classList.toggle('active', parseInt(b.dataset.q) === parseInt(q));
-  });
-  saveCompressPref();
-}
-
-// ── NOVO: Funkcija za kompresiju bloba kroz canvas ──
-async function compressBlob(blob, quality){
-  // quality: 0-100 (broj), pretvaramo u 0-1 za toBlob
-  return new Promise((resolve)=>{
-    const img = new Image();
-    const objectUrl = URL.createObjectURL(blob);
-    let resolved = false;
-    const finish = (val)=>{
-      if(resolved) return;
-      resolved = true;
-      URL.revokeObjectURL(objectUrl);
-      resolve(val);
-    };
-    img.onload = ()=>{
-      try {
-        const canvas = document.createElement('canvas');
-        canvas.width = img.naturalWidth;
-        canvas.height = img.naturalHeight;
-        const ctx = canvas.getContext('2d');
-        // Bijela pozadina (JPEG nema alpha kanal)
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 0, 0);
-        canvas.toBlob((compressedBlob)=>{
-          if(compressedBlob && compressedBlob.size > 100){
-            // Ako kompresovana verzija je veća nego originalna (rijetko), vrati original
-            if(compressedBlob.size >= blob.size){
-              finish(blob);
-            } else {
-              finish(compressedBlob);
-            }
-          } else {
-            finish(blob); // Fallback na original
-          }
-        }, 'image/jpeg', quality/100);
-      } catch(e){
-        console.warn('Compress failed:', e);
-        finish(blob); // Fallback na original
-      }
-    };
-    img.onerror = ()=>finish(blob); // Fallback na original
-    img.src = objectUrl;
-    // Timeout safety
-    setTimeout(()=>finish(blob), 10000);
-  });
-}
-
-// ── NOVO: Konverzija bloba u PNG (za Swatch fajlove) ──
-// Vraća null ako konverzija ne uspije — pozivalac tada task tretira kao grešku,
-// da JPEG bajtovi nikad ne završe u ZIP-u pod .png imenom.
-async function toPngBlob(blob){
-  // Već je PNG — nema potrebe za re-enkodiranjem
-  if(blob.type === 'image/png') return blob;
-  return new Promise((resolve)=>{
-    const img = new Image();
-    const objectUrl = URL.createObjectURL(blob);
-    let resolved = false;
-    const finish = (val)=>{
-      if(resolved) return;
-      resolved = true;
-      URL.revokeObjectURL(objectUrl);
-      resolve(val);
-    };
-    img.onload = ()=>{
-      try {
-        const canvas = document.createElement('canvas');
-        canvas.width = img.naturalWidth;
-        canvas.height = img.naturalHeight;
-        const ctx = canvas.getContext('2d');
-        // Bez bijele pozadine — PNG ima alpha kanal, čuvamo ga
-        ctx.drawImage(img, 0, 0);
-        canvas.toBlob((pngBlob)=>{
-          // PNG je lossless pa je skoro uvijek veći od JPEG-a — to je očekivano,
-          // ne poredimo veličine (inače bismo vratili originalni JPEG).
-          finish(pngBlob && pngBlob.size > 100 ? pngBlob : null);
-        }, 'image/png');
-      } catch(e){
-        console.warn('PNG convert failed:', e);
-        finish(null);
-      }
-    };
-    img.onerror = ()=>finish(null);
-    img.src = objectUrl;
-    // Timeout safety
-    setTimeout(()=>finish(null), 10000);
-  });
-}
-
-function renderSavedList(){
-  const data = loadSaved();
-  const keys = Object.keys(data).sort((a,b)=>(data[b].lastUsed||0)-(data[a].lastUsed||0));
-  const panel = document.getElementById('savedPanel');
-  const list = document.getElementById('savedList');
-  if(keys.length === 0){
-    panel.style.display = 'none';
-    return;
-  }
-  panel.style.display = 'block';
-  list.innerHTML = keys.map(s => {
-    const d = data[s];
-    const cnt = Object.keys(d.names || {}).length;
-    return `<div class="saved-item">
-      <div>
-        <div class="nm">${escapeHtml(s)}</div>
-        <div class="meta">${cnt} nijansi · ${new Date(d.lastUsed).toLocaleDateString('bs-BA')}</div>
-      </div>
-      <div class="acts">
-        <button class="sm btn-grey" onclick="useSaved('${escapeAttr(s)}')">Učitaj</button>
-        <button class="sm" style="background:#c8333a" onclick="if(confirm('Obrisati ${escapeAttr(s)}?'))deleteSerija('${escapeAttr(s)}')">🗑</button>
-      </div>
-    </div>`;
-  }).join('');
-}
-
-function useSaved(serija){
-  document.getElementById('serija').value = serija;
-  toast('Serija odabrana — zalijepi link proizvoda ili koristi Manuel');
-  document.getElementById('productUrl').focus();
-}
-
-function toggleManualMode(){
-  const m = document.getElementById('manualMode');
-  m.style.display = m.style.display === 'none' ? 'block' : 'none';
-}
-function showManualMode(){
-  document.getElementById('manualMode').style.display = 'block';
-}
-
-function preset(serija, startId, startNum, count){
-  showManualMode();
-  document.getElementById('serija').value = serija;
-  document.getElementById('startId').value = startId;
-  document.getElementById('startNum').value = startNum;
-  document.getElementById('count').value = count;
-}
-
-function escapeHtml(s){
-  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-function escapeAttr(s){
-  return String(s).replace(/'/g, "\\'").replace(/"/g, '&quot;');
-}
-function toast(msg, dur){
-  dur = dur || 2000;
-  const t = document.createElement('div');
-  t.className = 'toast';
-  t.textContent = msg;
-  document.body.appendChild(t);
-  setTimeout(()=>t.remove(), dur);
-}
-
-// ── NOVO: slug za swatch imena — mala slova, bez razmaka i specijalnih znakova ──
-function slugify(s){
-  // đ i ı se ne razlažu kroz NFD, pa ih mapiramo ručno
-  const map = {'đ':'dj','Đ':'dj','ı':'i','İ':'i','ß':'ss','æ':'ae','Æ':'ae','ø':'o','Ø':'o','ł':'l','Ł':'l'};
-  return String(s)
-    .replace(/[đĐıİßæÆøØłŁ]/g, ch => map[ch])
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')  // č→c, š→s, ž→z, ö→o, ü→u, ğ→g, ş→s...
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
-
-// ═══════════ NOVO v4: Analiza stranice proizvoda ═══════════
-// Umjesto pretpostavke da su ID-evi slika uzastopni (često NISU — nijanse se
-// dodaju u različitim periodima), čitamo HTML stranice proizvoda i vadimo
-// SVE ID-eve slika koje ona referencira.
-
-async function proxyFetchText(url, timeoutMs){
-  timeoutMs = timeoutMs || 15000;
-  const ctrl = new AbortController();
-  const tid = setTimeout(()=>ctrl.abort(), timeoutMs);
-  try {
-    const response = await fetch(PROXY_URL + encodeURIComponent(url), { signal: ctrl.signal });
-    if(!response.ok) throw new Error('HTTP ' + response.status);
-    return await response.text();
-  } finally {
-    clearTimeout(tid);
-  }
-}
-
-// Da li tekst uopšte liči na stranicu proizvoda? Ako worker vrati grešku,
-// prazan odgovor ili nešto što nije ta stranica, vodimo korisnika na ručno lijepljenje.
-function looksLikeProductHtml(text){
-  return typeof text === 'string' && text.length > 500 && /img\/product\//i.test(normalizeHtml(text));
-}
-
-// JSON u stranici često nosi URL-ove sa escaped kosim crtama (img\/product\/...)
-// ili / — bez ovoga regex ne vidi nijanse koje se učitavaju kroz JS.
-function normalizeHtml(text){
-  return String(text).replace(/\\u002[fF]/g, '/').replace(/\\\//g, '/').replace(/\\"/g, '"');
-}
-
-// Izvuci ID-eve slika iz sirovog HTML-a. Regex nad stringom (ne DOMParser) da
-// uhvati src, data-src, srcset, inline JSON i CSS pozadine istim putem.
-// Vraća [{imgId, pos}] — prvi put viđeni redoslijed, bez duplikata.
-// Napomena: mogu se pokupiti i slike "povezanih proizvoda" — zato grid ima ✕
-// dugme za uklanjanje pogrešnih nijansi prije downloada.
-function extractShadeIds(html){
-  html = normalizeHtml(html);
-  const collect = (re) => {
-    const seen = new Map();
-    let m;
-    while((m = re.exec(html)) !== null){
-      const id = parseInt(m[1]);
-      if(!seen.has(id)) seen.set(id, m.index);
-    }
-    return seen;
-  };
-  // 1) /kind/ su BAŠ swatch slike color varijanti — "povezani proizvodi" sekcije
-  //    koriste druge foldere, pa ovaj filter čisti tuđe proizvode iz rezultata
-  let seen = collect(/img\/product\/kind\/(\d{2,7})\.(?:jpe?g|png|webp|gif)/gi);
-  // 2) Premalo kind pogodaka? Tip proizvoda možda koristi drugi folder — uzmi sve
-  if(seen.size < 3){
-    seen = collect(/img\/product\/[a-z0-9_-]+\/(\d{2,7})\.(?:jpe?g|png|webp|gif)/gi);
-  }
-  // 3) Labaviji rezervni obrazac ako se struktura potpuno promijeni
-  if(seen.size === 0){
-    seen = collect(/img\/product\/[\w\/-]*?(\d{3,7})(?:\.\w{3,4})?["'\s)\\,]/gi);
-  }
-  return [...seen.entries()].map(([imgId, pos]) => ({imgId, pos}));
-}
-
-// ── NOVO v4.2: sondiranje ID praznina ──
-// Stranica često NE referencira sve nijanse (dio se učitava kroz JS tek na klik),
-// ali slike postoje na serveru sa ID-evima IZMEĐU pronađenih (ista serija se
-// dodaje u istom batchu). Male unutrašnje praznine (≤10) su gotovo sigurno
-// skrivene nijanse istog proizvoda; velike praznine su tuđi proizvodi — preskaču se.
-function gapCandidates(ids){
-  const sorted = [...new Set(ids)].sort((a, b) => a - b);
-  const out = [];
-  for(let i = 1; i < sorted.length; i++){
-    const gap = sorted[i] - sorted[i-1];
-    if(gap > 1 && gap <= 11){
-      for(let id = sorted[i-1] + 1; id < sorted[i]; id++) out.push(id);
-    }
-  }
-  return out.slice(0, 60);
-}
-
-// Brza provjera postojanja slika (Image() kao u probeAndShow) — vraća Set postojećih
-async function probeIdsExist(ids, timeoutMs){
-  timeoutMs = timeoutMs || 6000;
-  const exists = new Set();
-  const batchSize = 10;
-  for(let b = 0; b < ids.length; b += batchSize){
-    await Promise.all(ids.slice(b, b + batchSize).map(id => new Promise((resolve) => {
-      const img = new Image();
-      let done = false;
-      const fin = (ok) => { if(!done){ done = true; if(ok) exists.add(id); resolve(); } };
-      img.onload = () => fin(true);
-      img.onerror = () => fin(false);
-      img.src = BASE_URL + id + '.jpg';
-      setTimeout(() => fin(false), timeoutMs);
-    })));
-  }
-  return exists;
-}
-
-// Pokušaj upariti broj nijanse (01, 02...) sa svakim ID-em gledajući HTML oko
-// mjesta gdje se slika pominje. Pravilo sve-ili-ništa: koristimo brojeve SAMO
-// ako je svaki ID dobio broj i svi su različiti — djelimično uparivanje bi dalo
-// tiho pogrešnu mješavinu, a predvidljivo 1..N je bolje od toga.
-function pairColorNumbers(html, idEntries){
-  html = normalizeHtml(html); // pozicije iz extractShadeIds su u normalizovanom tekstu
-  const result = new Map();
-  // Svaki obrazac nosi malu "kaznu" preciznosti — data-atribut je najpouzdaniji,
-  // goli broj između tagova najmanje. Ali o pobjedniku odlučuje BLIZINA mjestu
-  // gdje se slika pominje: prozor zahvata i susjedne nijanse, pa bi čvrsti
-  // prioritet obrazaca uzeo tuđi broj (npr. "no":"03" iz JSON-a susjeda) umjesto
-  // vlastitog alt="01" koji je odmah uz sliku.
-  const patterns = [
-    // goldenrose.com.tr prod-kind <li>: broj je u JS pozivima, ne u atributima
-    // (potvrđeno inspekcijom: onmouseover="locate(1, 1,'01')" i $('#colorCode').html('01'))
-    { re: /locate\(\s*\d+\s*,\s*\d+\s*,\s*['"]0*(\d{1,3})['"]/gi, penalty: 0 },
-    { re: /colorCode\W{0,4}\.html\(\s*['"]0*(\d{1,3})['"]/gi, penalty: 0 },
-    { re: /data-(?:color|no|num|number|renk)\s*=\s*["']?0*(\d{1,3})/gi, penalty: 0 },
-    { re: /[?&](?:color|renk|no|nr|shade)=0*(\d{1,3})\b/gi, penalty: 0 },        // ?renk=42 u linku varijante
-    { re: /(?:\bno|\bnr|\brenk|\bcolor)[.:\s#"'-]{0,4}0*(\d{1,3})\b/gi, penalty: 15 },
-    { re: /(?:alt|title)\s*=\s*["'][^"']*?\b0*(\d{1,3})\b[^"']*["']/gi, penalty: 15 },
-    { re: /-0*(\d{1,3})["'\/?#]/g, penalty: 40 },                                 // ...-lipstick-42" u slug-u
-    { re: />\s*0*(\d{1,3})\s*</g, penalty: 120 }
-  ];
-  for(const e of idEntries){
-    const start = Math.max(0, e.pos - 300);
-    const win = html.slice(start, e.pos + 500);
-    const imgIdx = e.pos - start; // pozicija slike unutar prozora
-    let best = null, bestScore = Infinity;
-    for(const {re, penalty} of patterns){
-      re.lastIndex = 0;
-      let m;
-      while((m = re.exec(win)) !== null){
-        const n = parseInt(m[1]);
-        if(n < 1 || n > 999) continue;
-        // Vlastita oznaka obično dolazi POSLIJE URL-a slike (alt, JSON ključ),
-        // a ono što je prije često pripada PRETHODNOJ nijansi — zato kandidati
-        // ispred slike nose dvostruku udaljenost.
-        const dist = m.index >= imgIdx ? (m.index - imgIdx) : (imgIdx - m.index) * 2;
-        const score = dist + penalty;
-        if(score < bestScore){ bestScore = score; best = n; }
-      }
-    }
-    if(best === null) return null;
-    result.set(e.imgId, best);
-  }
-  const nums = [...result.values()];
-  if(new Set(nums).size !== nums.length) return null;
-  return result;
-}
-
-// 'lips-lip-pencil-matte-lipstick-crayon' -> 'Lips Lip Pencil Matte Lipstick Crayon'
-function slugFromUrl(url){
-  try {
-    const segs = new URL(url).pathname.split('/').filter(s => /^[a-z0-9]+(?:-[a-z0-9]+)+$/i.test(s));
-    if(segs.length === 0) return '';
-    const longest = segs.reduce((a, b) => b.length > a.length ? b : a);
-    return longest.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-  } catch(e){ return ''; }
-}
-
-function titleFromHtml(html){
-  let m = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i) || html.match(/<title>([\s\S]*?)<\/title>/i);
-  if(!m) return '';
-  return m[1]
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .split(/\s*[|·]\s*/)[0]
-    .trim();
-}
-
-// URL stranice n za proizvod — zadnji segment linka JE broj stranice
-// (.../product/234/slug/1 → .../product/234/slug/2)
-function pageUrl(url, n){
-  try {
-    const u = new URL(url);
-    if(/\/\d+\/?$/.test(u.pathname)) u.pathname = u.pathname.replace(/\/\d+\/?$/, '/' + n);
-    else u.pathname = u.pathname.replace(/\/+$/, '') + '/' + n;
-    return u.toString();
-  } catch(e){ return url; }
-}
-
-// Nijanse su podijeljene na više stranica (npr. 46 boja = 2 stranice)!
-// Čitamo stranicu po stranicu dok god donose NOVE ID-eve.
-async function fetchProductPages(url){
-  const pages = [];
-  const seenIds = new Set();
-  const MAX_PAGES = 15;
-  for(let n = 1; n <= MAX_PAGES; n++){
-    document.getElementById('loadingText').textContent = `Čitam stranicu proizvoda... (strana ${n})`;
-    let html = null;
-    try { html = await proxyFetchText(pageUrl(url, n)); }
-    catch(e){ console.warn('Proxy HTML fetch failed (strana ' + n + '):', e.message); }
-    if(!html || !looksLikeProductHtml(html)) break;
-    const fresh = extractShadeIds(html).filter(e => !seenIds.has(e.imgId));
-    // Stranica bez ijednog novog ID-a = kraj (ili sajt vraća istu stranicu za svaki broj)
-    if(n > 1 && fresh.length === 0) break;
-    fresh.forEach(e => seenIds.add(e.imgId));
-    pages.push(html);
-    if(n === 1 && fresh.length === 0) break;
-  }
-  return pages;
-}
-
-async function analyzeUrl(){
-  const url = document.getElementById('productUrl').value.trim();
-  if(!url){
-    toast('Zalijepi link proizvoda');
-    document.getElementById('productUrl').focus();
-    return;
-  }
-  if(!url.includes('goldenrose.com.tr')){
-    toast('⚠ Link nije sa goldenrose.com.tr — pokušavam svejedno', 3000);
-  }
-  document.getElementById('loading').classList.add('show');
-  document.getElementById('loadingText').textContent = 'Čitam stranicu proizvoda...';
-  document.getElementById('progressBar').style.width = '0%';
-  const pages = await fetchProductPages(url);
-  if(pages.length === 0){
-    document.getElementById('loading').classList.remove('show');
-    const pp = document.getElementById('pastePanel');
-    pp.style.display = 'block';
-    pp.scrollIntoView({behavior: 'smooth'});
-    toast('Automatsko čitanje nije uspjelo — kopiraj kod stranice (uputstvo ispod)', 4000);
-    return;
-  }
-  await applyParsedShades(pages, url);
-}
-
-function analyzePasted(){
-  const text = document.getElementById('pageSource').value;
-  if(!text || text.length < 100){
-    toast('Zalijepi kompletan kod stranice (Ctrl+U → Ctrl+A → Ctrl+C)');
-    return;
-  }
-  applyParsedShades(text, document.getElementById('productUrl').value.trim()).then(ok => {
-    if(ok) document.getElementById('pastePanel').style.display = 'none';
-  });
-}
-
-// htmlPages: jedan HTML string (paste) ili niz stranica (URL analiza)
-async function applyParsedShades(htmlPages, sourceUrl){
-  const pages = Array.isArray(htmlPages) ? htmlPages : [htmlPages];
-
-  // Spoji ID-eve svih stranica — prvi-viđeni redoslijed, bez duplikata
-  const orderedIds = [];
-  const seen = new Set();
-  // Uparivanje brojeva radi po stranici (pozicije važe unutar te stranice),
-  // pa se mape spajaju — sve-ili-ništa pravilo važi za CIJELI skup.
-  let pairsAll = new Map();
-  let pairingOk = true;
-  for(const html of pages){
-    const entries = extractShadeIds(html);
-    for(const e of entries){
-      if(!seen.has(e.imgId)){ seen.add(e.imgId); orderedIds.push(e.imgId); }
-    }
-    if(pairingOk){
-      const p = pairColorNumbers(html, entries);
-      if(!p) pairingOk = false;
-      else for(const [id, num] of p){ if(!pairsAll.has(id)) pairsAll.set(id, num); }
-    }
-  }
-  if(pairingOk){
-    const nums = orderedIds.map(id => pairsAll.get(id));
-    if(nums.some(v => v == null) || new Set(nums).size !== nums.length) pairingOk = false;
-  }
-
-  if(orderedIds.length === 0){
-    document.getElementById('loading').classList.remove('show');
-    document.getElementById('pastePanel').style.display = 'block';
-    toast('Nijedna slika proizvoda nije pronađena u kodu', 3500);
-    return false;
-  }
-  if(orderedIds.length > 200){
-    if(!confirm(`${orderedIds.length} slika je puno! Stvarno učitati?`)){
-      document.getElementById('loading').classList.remove('show');
-      return false;
-    }
-  }
-
-  // ── Sondiranje ID praznina: nijanse koje stranica ne referencira (JS ih
-  // učitava naknadno) obično imaju ID-eve između pronađenih. Provjerimo ih.
-  let gapAdded = [];
-  try {
-    const cands = gapCandidates(orderedIds).filter(id => !seen.has(id));
-    if(cands.length){
-      document.getElementById('loading').classList.add('show');
-      document.getElementById('loadingText').textContent = `Tražim skrivene nijanse (${cands.length} ID praznina)...`;
-      const found = await probeIdsExist(cands);
-      gapAdded = cands.filter(id => found.has(id)).sort((a, b) => a - b);
-    }
-  } catch(e){ console.warn('Gap probe failed:', e); }
-  // Ubaci svaki pronađeni ID odmah iza njegovog numeričkog prethodnika
-  for(const id of gapAdded){
-    let idx = -1;
-    for(let i = 0; i < orderedIds.length; i++){
-      if(orderedIds[i] < id && (idx === -1 || orderedIds[i] > orderedIds[idx])) idx = i;
-    }
-    orderedIds.splice(idx + 1, 0, id);
-  }
-  // Brojevi za popunjene ID-eve: interpolacija između susjeda (npr. između
-  // broja 3 i broja 5 jedna praznina = broj 4). Ako se ne uklapa — sve na 1..N.
-  if(pairingOk && gapAdded.length){
-    for(let i = 0; i < orderedIds.length && pairingOk; ){
-      if(pairsAll.has(orderedIds[i])){ i++; continue; }
-      let j = i;
-      while(j < orderedIds.length && !pairsAll.has(orderedIds[j])) j++;
-      const prevNum = i > 0 ? pairsAll.get(orderedIds[i-1]) : null;
-      const nextNum = j < orderedIds.length ? pairsAll.get(orderedIds[j]) : null;
-      if(prevNum == null || nextNum == null || nextNum - prevNum - 1 < j - i){
-        pairingOk = false;
-        break;
-      }
-      for(let k = i; k < j; k++) pairsAll.set(orderedIds[k], prevNum + 1 + (k - i));
-      i = j;
-    }
-  }
-
-  // NAPOMENA: sondiranje IZA zadnjeg ID-a (rep serije) je isprobano i uklonjeno —
-  // ID-evi slika idu bez praznina kroz SVE proizvode, pa "sljedeći ID" gotovo
-  // uvijek pripada drugom proizvodu. Za nijanse koje stranica uopšte ne
-  // referencira postoji ručno dodavanje: "➕ Dodaj nijansu" (link slike ili ID).
-
-  // Konačna provjera: svaki ID ima broj i svi su različiti — inače 1..N
-  if(pairingOk){
-    const nums = orderedIds.map(id => pairsAll.get(id));
-    if(nums.some(v => v == null) || new Set(nums).size !== nums.length) pairingOk = false;
-  }
-
-  // Ime serije: ono što je korisnik upisao > naslov stranice > iz linka
-  let serija = document.getElementById('serija').value.trim()
-    || titleFromHtml(pages[0])
-    || (sourceUrl ? slugFromUrl(sourceUrl) : '');
-  if(!serija){
-    document.getElementById('loading').classList.remove('show');
-    toast('Unesi ime serije pa klikni ponovo');
-    document.getElementById('serija').focus();
-    return false;
-  }
-  document.getElementById('serija').value = serija;
-
-  currentSerija = serija;
-  currentShades = [];
-  const saved = loadSaved();
-  const memoryNames = saved[serija]?.names || {};
-  orderedIds.forEach((imgId, i) => {
-    currentShades.push({
-      imgId,
-      colorNum: pairingOk ? pairsAll.get(imgId) : (i + 1),
-      serija,
-      name: memoryNames[String(imgId)] || '',
-      status: 'pending'
-    });
-  });
-  const overridden = applyColorNumOverrides(); // korisnikove ispravke uvijek pobjeđuju
-  document.getElementById('numWarning').style.display = pairingOk ? 'none' : 'block';
-
-  await probeAndShow();
-  const pageTxt = pages.length > 1 ? ` sa ${pages.length} stranice` : '';
-  const gapTxt = gapAdded.length ? ` · +${gapAdded.length} skrivenih iz ID praznina` : '';
-  const ovrTxt = overridden ? ` · ${overridden} brojeva iz tvojih ispravki` : '';
-  toast(`Pronađeno ${orderedIds.length} nijansi${pageTxt}${gapTxt}${ovrTxt} (${pairingOk ? 'brojevi sa stranice' : '⚠ brojevi POGOĐENI 1..' + orderedIds.length}) — nedostaje nijansa? Dodaj je po linku slike (➕)`, 6000);
-  return true;
-}
-
-async function loadShades(){
-  const serija = document.getElementById('serija').value.trim();
-  const startId = parseInt(document.getElementById('startId').value);
-  const startNum = parseInt(document.getElementById('startNum').value);
-  const count = parseInt(document.getElementById('count').value);
-  
-  if(!serija || !startId || !startNum || !count){
-    toast('Popuni sve poljice');
-    return;
-  }
-  if(count > 200){
-    if(!confirm(`${count} slika je puno! Stvarno učitati?`)) return;
-  }
-  
-  currentSerija = serija;
-  currentShades = [];
-  
-  // Pre-fill iz localStorage
-  const saved = loadSaved();
-  const memoryNames = saved[serija]?.names || {};
-  
-  for(let i = 0; i < count; i++){
-    const imgId = startId + i;
-    const colorNum = startNum + i;
-    currentShades.push({
-      imgId,
-      colorNum,
-      serija,
-      name: memoryNames[String(imgId)] || '',
-      status: 'pending'
-    });
-  }
-  applyColorNumOverrides(); // korisnikove ispravke uvijek pobjeđuju
-  document.getElementById('numWarning').style.display = 'none';
-
-  await probeAndShow();
-}
-
-// Zajednički rep za oba načina učitavanja (manuelni raspon i analiza linka):
-// provjeri postojanje slika pa prikaži grid i panele
-async function probeAndShow(){
-  // Show loading
-  document.getElementById('loading').classList.add('show');
-  document.getElementById('empty').style.display = 'none';
-  document.getElementById('resultsBar').style.display = 'none';
-  document.getElementById('grid').innerHTML = '';
-
-  // Test image existence (HEAD requests in parallel batches)
-  const batchSize = 10;
-  let done = 0;
-
-  for(let b = 0; b < currentShades.length; b += batchSize){
-    const batch = currentShades.slice(b, b + batchSize);
-    await Promise.all(batch.map(async (sh) => {
-      const url = BASE_URL + sh.imgId + '.jpg';
-      try {
-        // Try with Image() since fetch has CORS issues
-        await new Promise((resolve, reject) => {
-          const img = new Image();
-          img.onload = ()=>{ sh.status = 'ok'; resolve(); };
-          img.onerror = ()=>{ sh.status = 'error'; resolve(); };
-          img.src = url;
-          // Timeout fallback
-          setTimeout(()=>{ if(sh.status==='pending'){ sh.status='error'; resolve(); } }, 8000);
-        });
-      } catch(e){ sh.status = 'error'; }
-      done++;
-      const pct = Math.round((done/currentShades.length)*100);
-      document.getElementById('progressBar').style.width = pct + '%';
-      document.getElementById('loadingText').textContent = `Provjeram slike... (${done}/${currentShades.length})`;
-    }));
-    renderGrid();  // progressive render
-  }
-
-  document.getElementById('loading').classList.remove('show');
-  renderGrid();
-  updateStats();
-  document.getElementById('resultsBar').style.display = 'flex';
-  document.getElementById('compressPanel').style.display = 'block';
-  document.getElementById('formatBar').style.display = 'flex';
-  document.getElementById('bulkPanel').style.display = 'block';
-  initSwatchPrefix();
-  updateBulkPreview();
-}
-
-function renderGrid(){
-  const grid = document.getElementById('grid');
-  grid.innerHTML = currentShades.map((sh, idx) => {
-    const url = BASE_URL + sh.imgId + '.jpg';
-    const isErr = sh.status === 'error';
-    const colorPad = String(sh.colorNum).padStart(2, '0');
-    return `<div class="card ${isErr?'error':''}">
-      <button class="card-del" onclick="removeShade(${idx})" title="Ukloni ovu nijansu">×</button>
-      <div class="img-wrap">
-        ${isErr ? '<div style="color:#aaa;font-size:11px">N/A</div>' :
-          `<img src="${url}" loading="lazy" onclick="lightbox('${url}')" alt="${colorPad}" />`
-        }
-      </div>
-      <div class="info">
-        <div class="num-row">
-          <input type="number" class="cn-input" value="${sh.colorNum}" min="1" max="999"
-            title="Broj nijanse — klikni da izmijeniš"
-            onchange="updateColorNum(${idx}, this.value)" />
-          <span class="imgid">${sh.imgId}</span>
-        </div>
-        <input type="text" 
-          class="nm-input ${sh.name?'has-value':''}" 
-          placeholder="ime nijanse..." 
-          value="${escapeHtml(sh.name)}"
-          oninput="updateName(${idx}, this.value)"
-          onblur="saveCurrentNames()" />
-      </div>
-    </div>`;
-  }).join('');
-}
-
-// ── NOVO v4.5: izmjena broja nijanse direktno na kartici ──
-// Za slučajeve kad se brojevi sa sajta ne poklapaju (ukinute boje prave rupe
-// u numeraciji) — broj ide u ime fajla, pa mora odgovarati Shopify varijanti.
-function updateColorNum(idx, val){
-  if(!currentShades[idx]) return;
-  const n = parseInt(val);
-  if(isNaN(n) || n < 1 || n > 999){
-    toast('Broj mora biti između 1 i 999');
-    renderGrid();
-    return;
-  }
-  currentShades[idx].colorNum = n;
-  saveColorNumOverride(currentShades[idx].imgId, n);
-  if(currentShades.filter(s => s.colorNum === n).length > 1){
-    toast(`⚠ Broj ${String(n).padStart(2, '0')} se sad ponavlja — provjeri!`, 3500);
-  } else {
-    toast(`✓ Broj ${String(n).padStart(2, '0')} sačuvan — pamti se za ovu seriju`, 2500);
-  }
-  updateBulkPreview();
-  updateSwatchPreview();
-}
-
-// ── NOVO v4.6: ručno ispravljeni brojevi se pamte po seriji (kao imena) ──
-// Kod ponovnog učitavanja iste serije korisnikova ispravka UVIJEK pobjeđuje
-// ono što alat izračuna — jednom ispraviš, zauvijek važi.
-function saveColorNumOverride(imgId, num){
-  if(!currentSerija) return;
-  const data = loadSaved();
-  if(!data[currentSerija]) data[currentSerija] = {names:{}, lastUsed: Date.now()};
-  if(!data[currentSerija].nums) data[currentSerija].nums = {};
-  data[currentSerija].nums[String(imgId)] = num;
-  localStorage.setItem('gr-nijanse-data', JSON.stringify(data));
-}
-
-function applyColorNumOverrides(){
-  if(!currentSerija) return 0;
-  const nums = loadSaved()[currentSerija]?.nums || {};
-  let applied = 0;
-  currentShades.forEach(sh => {
-    const n = nums[String(sh.imgId)];
-    if(n != null && sh.colorNum !== n){ sh.colorNum = n; applied++; }
-  });
-  return applied;
-}
-
-function updateName(idx, val){
-  if(!currentShades[idx]) return;
-  currentShades[idx].name = val.trim();
-  // visual update of the input
-  const inputs = document.querySelectorAll('.nm-input');
-  if(inputs[idx]){
-    if(currentShades[idx].name) inputs[idx].classList.add('has-value');
-    else inputs[idx].classList.remove('has-value');
-  }
-  updateStats();
-}
-
-function saveCurrentNames(){
-  if(!currentSerija) return;
-  const namesByImgId = {};
-  currentShades.forEach(sh => {
-    if(sh.name) namesByImgId[String(sh.imgId)] = sh.name;
-  });
-  if(Object.keys(namesByImgId).length > 0){
-    saveData(currentSerija, namesByImgId);
-    renderSavedList();
-  }
-}
-
-function updateStats(){
-  document.getElementById('statTotal').textContent = currentShades.length;
-  document.getElementById('statOk').textContent = currentShades.filter(s=>s.status==='ok').length;
-  document.getElementById('statErr').textContent = currentShades.filter(s=>s.status==='error').length;
-  document.getElementById('statNamed').textContent = currentShades.filter(s=>s.name).length;
-}
-
-function autoFillFromMemory(){
-  if(!currentSerija){ toast('Učitaj seriju prvo'); return; }
-  const saved = loadSaved();
-  const memoryNames = saved[currentSerija]?.names || {};
-  let filled = 0;
-  currentShades.forEach(sh => {
-    if(!sh.name && memoryNames[String(sh.imgId)]){
-      sh.name = memoryNames[String(sh.imgId)];
-      filled++;
-    }
-  });
-  renderGrid();
-  updateStats();
-  toast(filled ? `Popunjeno ${filled} nijansi iz memorije` : 'Nema sačuvanih imena za ovu seriju');
-}
-
-function clearAll(){
-  if(!confirm('Obrisati sve unose (samo ovaj prikaz, memorija ostaje)?')) return;
-  currentShades.forEach(s => s.name = '');
-  renderGrid();
-  updateStats();
-}
-
-// ── NOVO v4.4: ručno dodavanje nijansi po linku slike ili ID-u ──
-// Za nijanse koje stranica uopšte ne referencira (JS ih učitava naknadno,
-// ID-evi su u dalekom batchu). Prihvata više linkova/ID-eva odjednom.
-// Skoči na karticu i kratko je označi (za "taj ID je već u listi")
-function flashCard(idx){
-  const card = document.querySelectorAll('#grid .card')[idx];
-  if(!card) return;
-  card.scrollIntoView({behavior: 'smooth', block: 'center'});
-  card.classList.add('flash');
-  setTimeout(() => card.classList.remove('flash'), 2500);
-}
-
-async function addExtraShades(){
-  if(currentShades.length === 0 && !currentSerija){
-    toast('Prvo učitaj seriju (link ili Manuel)');
-    return;
-  }
-  const raw = document.getElementById('extraIds').value.trim();
-  if(!raw){ toast('Zalijepi link slike ili ID'); return; }
-  const parsed = [];
-  const re = /(\d{2,7})/g;
-  let m;
-  while((m = re.exec(raw)) !== null){
-    const id = parseInt(m[1]);
-    if(!parsed.includes(id)) parsed.push(id);
-  }
-  if(parsed.length === 0){ toast('Nisam prepoznao nijedan ID u tome'); return; }
-
-  // Već u listi? To NIJE greška — pokaži korisniku gdje je ta nijansa
-  const dupes = parsed.filter(id => currentShades.some(s => s.imgId === id));
-  const fresh = parsed.filter(id => !dupes.includes(id));
-  if(dupes.length){
-    const info = dupes.map(id => {
-      const s = currentShades.find(x => x.imgId === id);
-      return `${id} = broj ${String(s.colorNum).padStart(2, '0')}`;
-    }).join(' · ');
-    toast(`ℹ Već u listi: ${info}`, 5000);
-    flashCard(currentShades.findIndex(s => s.imgId === dupes[0]));
-  }
-  if(fresh.length === 0){
-    document.getElementById('extraIds').value = '';
-    return;
-  }
-
-  // Korisnik je URL vidio svojim očima — dodajemo ODMAH, bez čekanja provjere.
-  // Provjera ide u pozadini i samo označi karticu ako slike stvarno nema.
-  let nextNum = currentShades.reduce((mx, s) => Math.max(mx, s.colorNum), 0);
-  const firstNum = nextNum + 1;
-  const saved = loadSaved();
-  const memoryNames = currentSerija ? (saved[currentSerija]?.names || {}) : {};
-  for(const id of fresh){
-    currentShades.push({
-      imgId: id,
-      colorNum: ++nextNum,
-      serija: currentSerija,
-      name: memoryNames[String(id)] || '',
-      status: 'ok'
-    });
-  }
-  applyColorNumOverrides(); // ako je za taj ID broj već ispravljan ranije
-  document.getElementById('extraIds').value = '';
-  renderGrid();
-  updateStats();
-  updateBulkPreview();
-  updateSwatchPreview();
-  toast(`✓ Dodano ${fresh.length} nijansi (brojevi ${String(firstNum).padStart(2,'0')}..${String(nextNum).padStart(2,'0')}) — broj možeš izmijeniti na kartici`, 4500);
-
-  probeIdsExist(fresh, 10000).then(found => {
-    const missing = fresh.filter(id => !found.has(id));
-    if(missing.length === 0) return;
-    let changed = false;
-    currentShades.forEach(s => {
-      if(missing.includes(s.imgId) && s.status !== 'error'){ s.status = 'error'; changed = true; }
-    });
-    if(changed){
-      renderGrid();
-      updateStats();
-      toast(`⚠ Slika ne postoji za ID: ${missing.join(', ')} — ukloni sa ✕ ako je greška`, 5000);
-    }
-  });
-}
-
-// ── NOVO v4: uklanjanje pogrešne nijanse iz prikaza (memorija ostaje) ──
-function removeShade(idx){
-  if(!currentShades[idx]) return;
-  currentShades.splice(idx, 1);
-  renderGrid();
-  updateStats();
-  updateBulkPreview();
-  updateSwatchPreview();
-}
-
-// ── NOVO v4: Bulk imena — jedno ime po redu ──
-function bulkLines(){
-  const lines = document.getElementById('bulkNames').value.split('\n').map(l => l.trim());
-  while(lines.length && lines[lines.length - 1] === '') lines.pop();
-  return lines;
-}
-
-function updateBulkPreview(){
-  const box = document.getElementById('bulkPreview');
-  const lines = bulkLines();
-  if(lines.length === 0){
-    box.innerHTML = '<span style="color:#aaa">Upiši imena lijevo — ovdje vidiš koje ime ide na koju nijansu...</span>';
-    return;
-  }
-  box.innerHTML = lines.map((name, i) => {
-    const sh = currentShades[i];
-    if(!sh) return `<div class="over">? → ${escapeHtml(name)} <small>(višak — ignoriše se)</small></div>`;
-    const colorPad = String(sh.colorNum).padStart(2, '0');
-    return `<div><b>${colorPad}</b> → ${name ? escapeHtml(name) : '<span style="color:#aaa">(prazno — ime ostaje)</span>'}</div>`;
-  }).join('');
-}
-
-function applyBulkNames(){
-  const lines = bulkLines();
-  if(lines.length === 0){ toast('Upiši imena u polje lijevo'); return; }
-  let applied = 0;
-  const n = Math.min(lines.length, currentShades.length);
-  for(let i = 0; i < n; i++){
-    // prazan red ne dira postojeće ime (sigurni merge)
-    if(lines[i]){
-      currentShades[i].name = lines[i];
-      applied++;
-    }
-  }
-  renderGrid();
-  updateStats();
-  saveCurrentNames();
-  let msg = `✓ Primijenjeno ${applied} imena`;
-  if(lines.length > currentShades.length) msg += ` · ⚠ ${lines.length - currentShades.length} redova viška ignorisano`;
-  else if(lines.length < currentShades.length) msg += ` · popunjene prve ${lines.length} od ${currentShades.length} nijansi`;
-  toast(msg, 4000);
-}
-
-// ── NOVO v4: Swatch prefix — dosljedan slug za Shopify match ──
-function getSwatchPrefix(){
-  const raw = document.getElementById('swatchPrefix').value;
-  return slugify(raw) || slugify(currentSerija) || 'swatch';
-}
-
-function initSwatchPrefix(){
-  const saved = loadSaved();
-  const stored = currentSerija ? saved[currentSerija]?.swatchPrefix : '';
-  document.getElementById('swatchPrefix').value = stored || slugify(currentSerija);
-  updateSwatchPreview();
-}
-
-function updateSwatchPreview(){
-  const el = document.getElementById('swatchPreview');
-  const prefix = getSwatchPrefix();
-  const sample = currentShades.slice(0, 3).map(sh => `${prefix}-${String(sh.colorNum).padStart(2, '0')}.png`);
-  el.textContent = sample.length ? sample.join(', ') + (currentShades.length > 3 ? ', …' : '') : `${prefix}-01.png`;
-}
-
-// Odvojeno od saveData() — ne diramo merge logiku za imena
-function saveSwatchPrefix(){
-  if(!currentSerija) return;
-  const data = loadSaved();
-  if(!data[currentSerija]) data[currentSerija] = {names:{}, lastUsed: Date.now()};
-  data[currentSerija].swatchPrefix = getSwatchPrefix();
-  localStorage.setItem('gr-nijanse-data', JSON.stringify(data));
-  updateSwatchPreview();
-}
-
-function copyAllUrls(){
-  const urls = currentShades.filter(s=>s.status==='ok').map(s=>BASE_URL + s.imgId + '.jpg').join('\n');
-  navigator.clipboard.writeText(urls).then(()=>{
-    toast(`${currentShades.filter(s=>s.status==='ok').length} URL-ova kopirano`);
-  }).catch(()=>toast('Greška pri kopiranju'));
-}
-
-async function downloadZip(){
-  const okShades = currentShades.filter(s => s.status === 'ok');
-  if(okShades.length === 0){ toast('Nema slika za download'); return; }
-  
-  // Save names first
-  saveCurrentNames();
-  saveSwatchPrefix();
-
-  // Hangi versiyonları indireceğiz?
-  const downloadZoom = document.getElementById('chkZoom')?.checked !== false;
-  const downloadMiddle = document.getElementById('chkMiddle')?.checked !== false;
-  const downloadSwatch = document.getElementById('chkSwatch')?.checked || false;
-  
-  if(!downloadZoom && !downloadMiddle && !downloadSwatch){
-    toast('Odaberi barem jedan format');
-    return;
-  }
-  
-  // ── NOVO: Kompresija postavke ──
-  const compressEnabled = document.getElementById('chkCompress').checked;
-  const compressQuality = parseInt(document.getElementById('qualitySlider').value);
-  
-  document.getElementById('loading').classList.add('show');
-  document.getElementById('loadingText').textContent = 'Pripremam...';
-  document.getElementById('progressBar').style.width = '0%';
-  
-  const zip = new JSZip();
-  const folderZoom = downloadZoom ? zip.folder('Zoom_Velika') : null;
-  const folderMiddle = downloadMiddle ? zip.folder('Middle_Srednja') : null;
-  const folderSwatch = downloadSwatch ? zip.folder('Swatch_Atributi') : null;
-  
-  const formatCount = Number(downloadZoom) + Number(downloadMiddle) + Number(downloadSwatch);
-  let totalTasks = okShades.length * formatCount;
-  let done = 0;
-  let failed = 0;
-  // ── NOVO: Stats za kompresiju ──
-  let totalOriginalBytes = 0;
-  let totalFinalBytes = 0;
-  const startTime = Date.now();
-  
-  // Build all download tasks
-  const swatchPrefix = getSwatchPrefix();
-  const tasks = [];
-  for(const sh of okShades){
-    const colorPad = String(sh.colorNum).padStart(2, '0');
-    // Zoom/Middle: "Serija NN Ime.jpg" · Swatch ima svoje slug ime (prefix-NN.png)
-    const baseName = sh.name
-      ? `${currentSerija} ${colorPad} ${sh.name}`
-      : `${currentSerija} ${colorPad}`;
-
-    if(downloadZoom){
-      tasks.push({
-        url: 'https://www.goldenrose.com.tr/img/product/zoom/' + sh.imgId + '.jpg',
-        folder: folderZoom,
-        filename: baseName + '.jpg',
-        format: 'Zoom'
-      });
-    }
-    if(downloadMiddle){
-      tasks.push({
-        url: 'https://www.goldenrose.com.tr/img/product/middle/' + sh.imgId + '.jpg',
-        folder: folderMiddle,
-        filename: baseName + '.jpg',
-        format: 'Middle'
-      });
-    }
-    if(downloadSwatch){
-      tasks.push({
-        urls: [
-          'https://www.goldenrose.com.tr/img/product/kind/' + sh.imgId + '.jpg',
-          'https://www.goldenrose.com.tr/img/product/kind/' + sh.imgId + '.png',
-        ],
-        folder: folderSwatch,
-        // Shopify color-varijanta match: mala slova, bez razmaka, npr. crayon-01.png
-        filename: `${swatchPrefix}-${colorPad}.png`,
-        format: 'Swatch',
-        isSwatch: true
-      });
-    }
-  }
-  
-  // Canvas-based fallback (eğer proxy down olursa)
-  async function fetchViaCanvas(url, timeoutMs, mime){
-    timeoutMs = timeoutMs || 8000;
-    mime = mime || 'image/jpeg';
-    return new Promise((resolve)=>{
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      let resolved = false;
-      const finish = (val)=>{ if(!resolved){ resolved=true; resolve(val); } };
-      img.onload = ()=>{
-        try {
-          const canvas = document.createElement('canvas');
-          canvas.width = img.naturalWidth || 500;
-          canvas.height = img.naturalHeight || 500;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0);
-          canvas.toBlob((blob)=>{
-            if(blob && blob.size > 100) finish(blob);
-            else finish(null);
-          }, mime, mime === 'image/png' ? undefined : 0.95);
-        } catch(e) { finish(null); }
-      };
-      img.onerror = ()=>finish(null);
-      img.src = url;
-      setTimeout(()=>finish(null), timeoutMs);
-    });
-  }
-  
-  async function fetchSingle(url, timeoutMs, mime){
-    timeoutMs = timeoutMs || 10000;
-
-    // PRIMARY: Cloudflare Worker proxy (najbrži i najpouzdaniji)
-    try {
-      const ctrl = new AbortController();
-      const tid = setTimeout(()=>ctrl.abort(), timeoutMs);
-      const response = await fetch(PROXY_URL + encodeURIComponent(url), { 
-        signal: ctrl.signal 
-      });
-      clearTimeout(tid);
-      if(response.ok){
-        const blob = await response.blob();
-        if(blob.size > 100 && blob.type.startsWith('image/')) return blob;
-      }
-    } catch(e){
-      console.warn('Worker proxy failed for', url, e.message);
-    }
-    
-    // FALLBACK: Canvas (ako worker ne radi)
-    return await fetchViaCanvas(url, 5000, mime);
-  }
-  
-  async function processTask(task){
-    let blob = null;
-    if(task.isSwatch){
-      // Try multiple swatch URL patterns
-      for(const u of task.urls){
-        blob = await fetchSingle(u, 4000, 'image/png');
-        if(blob) break;
-      }
-      // Swatch mora biti pravi PNG — izvor je JPEG, pa konvertujemo.
-      // Ako konverzija padne, blob postaje null i task se broji kao greška
-      // (radije nego da JPEG bajtovi završe u ZIP-u pod .png imenom).
-      if(blob) blob = await toPngBlob(blob);
-    } else {
-      blob = await fetchSingle(task.url, 6000);
-    }
-    if(blob){
-      totalOriginalBytes += blob.size;
-
-      // ── NOVO: Primijeni kompresiju ako je uključena ──
-      // Swatch se preskače: PNG je lossless, toBlob ignoriše quality,
-      // a bijela pozadina iz compressBlob bi uništila alpha kanal.
-      let finalBlob = blob;
-      if(compressEnabled && !task.isSwatch){
-        try {
-          finalBlob = await compressBlob(blob, compressQuality);
-        } catch(e){
-          console.warn('Compression failed for', task.filename, e);
-          finalBlob = blob; // Fallback na original
-        }
-      }
-
-      totalFinalBytes += finalBlob.size;
-      task.folder.file(task.filename, finalBlob);
-    } else {
-      failed++;
-    }
-    done++;
-    const pct = Math.round((done/totalTasks)*100);
-    const elapsed = Math.round((Date.now()-startTime)/1000);
-    document.getElementById('progressBar').style.width = pct + '%';
-    const compressTxt = compressEnabled ? ` · 🗜️ ${compressQuality}%` : '';
-    document.getElementById('loadingText').textContent = 
-      `${task.format}: ${done}/${totalTasks} (${pct}%) · ${elapsed}s · ${failed} grešaka${compressTxt}`;
-  }
-  
-  // CRITICAL: Process tasks in PARALLEL batches of 10 (Worker handles high concurrency)
-  // Kad je kompresija uključena, smanjujemo na 6 da ne preopteretimo CPU
-  const PARALLEL = compressEnabled ? 6 : 10;
-  for(let i = 0; i < tasks.length; i += PARALLEL){
-    const batch = tasks.slice(i, i + PARALLEL);
-    await Promise.all(batch.map(processTask));
-  }
-  
-  document.getElementById('loadingText').textContent = 'Generiram ZIP fajl...';
-  
-  const blob = await zip.generateAsync({type:'blob'}, (meta)=>{
-    document.getElementById('progressBar').style.width = meta.percent + '%';
-  });
-  
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `${currentSerija.replace(/[^a-zA-Z0-9]/g,'_')}_${compressEnabled?'compressed_'+compressQuality+'q_':''}${new Date().toISOString().slice(0,10)}.zip`;
-  a.click();
-  
-  const totalSec = Math.round((Date.now()-startTime)/1000);
-  document.getElementById('loading').classList.remove('show');
-  
-  // ── NOVO: Detaljan toast s informacijama o uštedi ──
-  let msg = `✓ ZIP preuzet za ${totalSec}s · ${done-failed}/${totalTasks} uspješno`;
-  if(compressEnabled && totalOriginalBytes > 0){
-    const savedMB = ((totalOriginalBytes - totalFinalBytes) / 1024 / 1024).toFixed(2);
-    const savedPct = Math.round((1 - totalFinalBytes/totalOriginalBytes) * 100);
-    const origMB = (totalOriginalBytes / 1024 / 1024).toFixed(1);
-    const finalMB = (totalFinalBytes / 1024 / 1024).toFixed(1);
-    msg += ` · 🗜️ ${origMB}MB → ${finalMB}MB (uštedjeno ${savedMB}MB / ${savedPct}%)`;
-  }
-  toast(msg, 6000);
-}
-
-// Lightbox
-function lightbox(url){
-  document.getElementById('lightboxImg').src = url;
-  document.getElementById('lightbox').classList.add('show');
-}
-function closeLightbox(){
-  document.getElementById('lightbox').classList.remove('show');
-}
-document.addEventListener('keydown', e => {
-  if(e.key === 'Escape') closeLightbox();
-});
-
-// ── NOVO: Init compress preferences iz localStorage ──
-function initCompressPrefs(){
-  const pref = loadCompressPref();
-  document.getElementById('chkCompress').checked = pref.enabled;
-  document.getElementById('qualitySlider').value = pref.quality;
-  updateQuality(pref.quality);
-  toggleCompress();
-}
-
-// Init
-renderSavedList();
-initCompressPrefs();
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&M) zatvori(); });
+start();
 </script>
-
 </body>
 </html>
