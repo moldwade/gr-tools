@@ -9,11 +9,15 @@ sitemap i stranice proizvoda (robots.txt ih dozvoljava), pronađe tu sliku i zap
   python3 nijanse/osvjezi.py --najvise 5    proba: samo prvih 5 stranica, ništa se ne zapisuje
 
 Zapis proizvoda: b barkod · k kataloški broj · s serija · n nijansa · u adresa stranice · t lastmod · i slike ("ID-KAT") ·
-p koja slika je čist proizvod · w swatch {i slika, x,y,k kvadrat u promilima ŠIRINE slike, h boja, d=1 provjeriti okom}
+p koja slika je čist proizvod · v=1 slike/<barkod>.jpg postoji · w swatch: h boja, z odakle je (a stara arhiva · r razmaz · m ambalaža · t
+tekstura glitera ili palete, uz i,x,y,k = slika i kvadrat u promilima ŠIRINE)
 · x=1 proizvoda više nema u prodavnici (zapis i slike ostaju). Slika galerije: SAJT/x-<ID>-<KAT>-<B|O|K>.jpg (800, 533 ili 267 px širine).
 
 Uz katalog se čuvaju i kopije: slike/<barkod>.jpg (proizvod na bijelom kvadratu 1000 px) i sw/<barkod>.jpg (swatch 200 px). Alat i B2B čitaju
 njih, a ne fabrički sajt: on odbija proxy, a stari sajt je već jednom ugašen preko noći pa su slike nestale.
+
+Swatch je JEDNA boja, izmjerena sa slike, a ne isječak (isječak je znao uhvatiti logo ili sjenu). Izuzetak su gliteri i palete. Podaci za artikle
+kojih u prodavnici nema (x=1) i boje z=a potiču iz stare arhive starog sajta i iz B2B kataloga (uvoz 23.12.2026) i ova skripta ih NE dira.
 """
 import argparse, concurrent.futures as cf, datetime, html, io, json, os, re, sys, time, urllib.request
 import numpy as np
@@ -134,8 +138,8 @@ def kvadrat(im, z=1000):
 
 
 def swatch(im, w, z=200):
-    """Isječak teksture; tanak trag olovke nema dovoljno velik kvadrat, pa ide puna boja."""
-    if w["k"] < 70:
+    """Puna boja; isječak teksture samo za glitere i palete."""
+    if w.get("z") != "t":
         return Image.new("RGB", (z, z), w["h"])
     g = im.width / 1000
     return im.convert("RGB").crop(tuple(round(v * g) for v in (w["x"], w["y"], w["x"] + w["k"], w["y"] + w["k"]))).resize((z, z), Image.LANCZOS)
@@ -147,11 +151,11 @@ def sacuvaj(r, star=None):
         return
     otvori = lambda sid: Image.open(io.BytesIO(uzmi(f"{SAJT}x-{sid}-B.jpg")))
     p, isto = os.path.join(OVDJE, "slike", r["b"] + ".jpg"), bool(star)
-    if not (isto and star["i"] and star["i"][star["p"]] == r["i"][r["p"]] and os.path.exists(p)):
+    if not r.get("bez") and not (os.path.exists(p) and isto and (not star["i"] or star["i"][star["p"]] == r["i"][r["p"]])):
         kvadrat(otvori(r["i"][r["p"]])).save(p, quality=82, optimize=True)
     w, p = r.get("w"), os.path.join(OVDJE, "sw", r["b"] + ".jpg")
     if w and not (isto and star.get("w") == w and os.path.exists(p)):
-        swatch(otvori(r["i"][w["i"]]) if w["k"] >= 70 else None, w).save(p, quality=92, optimize=True)
+        swatch(otvori(r["i"][w["i"]]) if w.get("z") == "t" else None, w).save(p, quality=92, optimize=True)
 
 
 # ── stranica ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -189,12 +193,22 @@ def obradi(url, lastmod, star=None, zapisi=True):
     if star and star.get("i") == r["i"]:                            # iste slike → raniji izbor ostaje
         r.update({k: star[k] for k in ("p", "w") if k in star})
     else:
-        r["p"], w = odaberi([slika(s) for s in r["i"]]) if r["i"] else (0, None)
+        mjere = [slika(s) for s in r["i"]]
+        r["p"], w = odaberi(mjere) if mjere else (0, None)
+        if w and w["i"] == r["p"]:                                  # galerija ima samo razmaz: to nije slika proizvoda
+            r["bez"] = 1
+        if star and "w" in star and (star["w"]["z"] == "a" or not w):   # arhiva i ranije izmjerena boja ostaju
+            w = star["w"]
+        elif w:
+            w = {**w, "z": "t"} if re.search("Glitter|Palette", r["s"]) else {"h": w["h"], "z": "r"}
         if w and r["n"]:                                            # bez nijanse (četkice, setovi) swatch nema smisla
             r["w"] = w
     r.update(u=url, t=lastmod)
     if zapisi:
         sacuvaj(r, star)
+        r.pop("bez", None)
+        if os.path.exists(os.path.join(OVDJE, "slike", r["b"] + ".jpg")):
+            r["v"] = 1
     return r
 
 

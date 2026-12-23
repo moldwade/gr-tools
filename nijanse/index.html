@@ -4,10 +4,12 @@
 <meta charset="UTF-8">
 <title>GR Nijanse — slike i swatchevi</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- v5.1 (23.12.2026): prodavnica prodaje samo dio nijansi, pa katalog polazi od naših artikala i dopunjen je iz stare arhive (Drive, PRODUCTS).
+     Swatch je jedna izmjerena boja, ne isječak slike; isječak ostaje za glitere i palete. -->
 <!-- v5.0 (23.12.2026): stari izvor www.goldenrose.com.tr je ugašen, pa alat čita katalog.json, koji osvjezi.py pravi iz
      shop.goldenrose.com.tr. Link se više ne lijepi: bira se serija. Imena fajlova u ZIP-u su ista kao u v4.7. -->
 <style>
-  :root{--b:#8f1d2c;--ok:#1a7a43;--paz:#9a5b00;--t:#1f1b1c;--t2:#6b6366;--l:#e3dddf;--p:#faf8f8}
+  :root{--b:#1d5bb8;--ok:#1a7a43;--paz:#9a5b00;--t:#1f1b1c;--t2:#6b6366;--l:#e3dddf;--p:#faf8f8}
   *{box-sizing:border-box;margin:0;padding:0}
   body{font:14px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--p);color:var(--t);padding:20px;max-width:1500px;margin:0 auto}
   h1{font-size:22px;font-weight:700}
@@ -19,7 +21,7 @@
   button{padding:9px 15px;border:1px solid #cfc7c9;border-radius:7px;background:#fff;color:var(--t);font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
   button:hover:not(:disabled){background:#f3eff0}
   button.gl{background:var(--b);border-color:var(--b);color:#fff}
-  button.gl:hover:not(:disabled){background:#761522}
+  button.gl:hover:not(:disabled){background:#174a96}
   button:disabled{opacity:.5;cursor:default}
   .serije{max-height:300px;overflow:auto;margin-top:10px;border:1px solid var(--l);border-radius:7px}
   .serije button{display:flex;justify-content:space-between;gap:12px;width:100%;border:0;border-bottom:1px solid #f0ebec;border-radius:0;font-weight:500;text-align:left}
@@ -58,7 +60,7 @@
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 </head>
 <body>
-<h1>Nijanse<small>v5.0</small></h1>
+<h1>Nijanse<small>v5.1</small></h1>
 <div class="sub" id="opis">Učitavam katalog…</div>
 
 <div class="panel">
@@ -85,12 +87,12 @@
 
 <div class="modal" id="modal" onclick="if(event.target===this)zatvori()"><div class="mo">
   <h2 id="mNaslov"></h2>
-  <div class="sub" style="margin:0">Izaberi sliku, pa klikni na mjesto gdje se boja najbolje vidi.</div>
+  <div class="sub" style="margin:0">Izaberi sliku, pa klikni na mjesto gdje se boja najbolje vidi. Uzima se boja te tačke, bez logotipa oko nje.</div>
   <div class="thumbs" id="thumbs"></div>
   <canvas id="plat" onclick="uzmiBoju(event)"></canvas>
   <div class="red" style="margin-top:12px;align-items:center">
     <div id="mPregled"></div>
-    <label class="kv"><input type="checkbox" id="mPuna" onchange="punaBoja()" /> Puna boja bez teksture</label>
+    <label class="kv"><input type="checkbox" id="mTekst" onchange="tekstura()" /> Isječak slike umjesto jedne boje (gliter)</label>
     <label class="kv" id="mSveRed"><input type="checkbox" id="mSve" /> <span id="mSveTxt"></span></label>
     <div style="margin-left:auto;display:flex;gap:8px"><button onclick="zatvori()">Odustani</button><button class="gl" onclick="potvrdi()">Sačuvaj swatch</button></div>
   </div>
@@ -104,7 +106,7 @@ const slikaUrl=(id,v)=>SAJT+'x-'+id+'-'+v+'.jpg';
 let KAT=[], SER=[], S=null;       // S = otvorena serija {ime, st:[nijanse]}
 let M=null;                       // otvoren izbor boje {n, i, w}
 
-function toast(t,ms){ const d=document.createElement('div'); d.className='toast'; d.textContent=t; document.body.appendChild(d); setTimeout(()=>d.remove(),ms||2600); }
+function toast(t,ms){ document.querySelectorAll('.toast').forEach(x=>x.remove()); const d=document.createElement('div'); d.className='toast'; d.textContent=t; document.body.appendChild(d); setTimeout(()=>d.remove(),ms||2600); }
 // ── memorija: isti ključ kao v4.7, pa stari prefiksi serija ostaju ──
 function mem(){ try{ return JSON.parse(localStorage.getItem('gr-nijanse-data')||'{}'); }catch(e){ return {}; } }
 function memSpremi(f){ const d=mem(); d[S.kljuc]=d[S.kljuc]||{names:{}}; f(d[S.kljuc]); d[S.kljuc].lastUsed=Date.now(); try{ localStorage.setItem('gr-nijanse-data',JSON.stringify(d)); }catch(e){} }
@@ -114,7 +116,7 @@ function slug(s){ const m={'đ':'dj','Đ':'dj','ı':'i','İ':'i','ß':'ss','æ':
 function podijeli(n){ const m=String(n||'').trim().match(/^(\d{1,3})\b[\s.\-]*(.*)$/); return m?{br:m[1].padStart(2,'0'),ime:m[2].trim()}:{br:'',ime:String(n||'').trim()}; }
 const oznaka=n=>n.br||slug(n.ime)||n.b;
 // Tanak trag olovke nema dovoljno velik kvadrat za teksturu, pa ide puna boja.
-const puna=w=>!!w&&(w.f===1||(w.f!==0&&w.k<70));
+const puna=w=>!!w&&(w.f===1||(w.f!==0&&(w.z||w.k<70)));
 
 async function start(){
   try{
@@ -122,7 +124,7 @@ async function start(){
     const d=await r.json(); KAT=d.p; const g=new Map();
     KAT.forEach(p=>{ const k=p.s||p.a||p.u.replace(/-/g,' '); if(!g.has(k)) g.set(k,[]); if(!g.get(k).some(x=>x.b===p.b)) g.get(k).push(p); });
     SER=[...g].map(([ime,st])=>({ime,st})).sort((a,b)=>a.ime.localeCompare(b.ime));
-    el('opis').textContent=`${KAT.length} proizvoda u ${SER.length} serija · izvor shop.goldenrose.com.tr, pročitano ${d.kad.split('-').reverse().join('.')}.`;
+    el('opis').textContent=`${KAT.length} proizvoda u ${SER.length} serija · fabrika, stara arhiva i B2B katalog, osvježeno ${d.kad.split('-').reverse().join('.')}.`;
     crtajSerije();
   }catch(e){ el('opis').textContent='Katalog se nije učitao ('+e.message+'). Osvježi stranicu.'; }
 }
@@ -135,8 +137,9 @@ function crtajSerije(){
 }
 function otvori(ix){
   const s=SER[ix], m=mem()[s.ime]||{};
-  S={kljuc:s.ime, st:s.st.map(p=>{ const d=podijeli(p.n), r=(m.sw||{})[p.b];
-    return {b:p.b,k:p.k,i:p.i,p:p.p||0,br:d.br,ime:(m.names||{})[p.b]!=null?m.names[p.b]:d.ime,w:r||p.w||null,rucno:!!r,on:true}; })
+  S={kljuc:s.ime, st:s.st.map(p=>{ const d=podijeli(p.n), r0=(m.sw||{})[p.b], r=r0&&!r0.src?{h:r0.h,f:1}:r0;   // izbor iz v5.0 nema adresu slike: ostaje njegova boja
+   
+    return {b:p.b,k:p.k,i:p.i,v:p.v,p:p.p||0,br:d.br,ime:(m.names||{})[p.b]!=null?m.names[p.b]:d.ime,w:r||p.w||null,rucno:!!r,on:true}; })
     .sort((a,b)=>(parseInt(a.br)||9999)-(parseInt(b.br)||9999)||a.ime.localeCompare(b.ime))};
   el('ime').value=m.ime||s.ime; el('pref').value=m.swatchPrefix||slug(s.ime);
   el('rad').style.display=''; crtaj(); primjer(); el('rad').scrollIntoView({behavior:'smooth'});
@@ -152,15 +155,15 @@ function swHTML(n,vel){
   if(!w) return '';
   if(!n.rucno&&!w.nov) return `<img src="sw/${esc(n.b)}.jpg" alt="" style="width:${z}px;left:0;top:0">`;
   if(puna(w)) return `<div style="width:100%;height:100%;background:${esc(w.h)}"></div>`;
-  const s=1000/w.k*z; return `<img src="${slikaUrl(n.i[w.i],'O')}" alt="" style="width:${s}px;left:${-w.x/w.k*z}px;top:${-w.y/w.k*z}px">`;
+  const s=1000/w.k*z; return `<img src="${jeNasa(w.src)?w.src:slikaUrl(w.src,'O')}" alt="" style="width:${s}px;left:${-w.x/w.k*z}px;top:${-w.y/w.k*z}px">`;
 }
 function crtaj(){
   el('grid').innerHTML=S.st.map((n,i)=>`<div class="k ${n.on?'':'van'}">
-    <div class="sl"><div>${n.i.length?`<img class="pr" loading="lazy" src="slike/${esc(n.b)}.jpg" alt="">`:'Nema slike'}</div>
-      <div><button class="sw ${n.w?'':'nema'}" onclick="izaberi(${i})" title="Promijeni swatch" ${n.i.length?'':'disabled'}>${n.w?swHTML(n):'Pokaži boju'}</button></div></div>
+    <div class="sl"><div>${n.v?`<img class="pr" loading="lazy" src="slike/${esc(n.b)}.jpg" alt="">`:'<span style="color:var(--t2)">Nema slike</span>'}</div>
+      <div><button class="sw ${n.w?'':'nema'}" onclick="izaberi(${i})" title="Promijeni swatch" ${galerija(n).length?'':'disabled'}>${n.w?swHTML(n):'Pokaži boju'}</button></div></div>
     <div class="in"><div class="br"><b>${esc(n.br||'—')}</b><label style="cursor:pointer"><input type="checkbox" ${n.on?'checked':''} onchange="ukljuci(${i},this.checked)"> u ZIP</label></div>
       <input type="text" value="${esc(n.ime)}" placeholder="Ime nijanse" oninput="S.st[${i}].ime=this.value.trim();zapamti()">
-      <div class="br" style="margin-top:5px"><span>${esc(n.k)}</span>${n.w&&n.w.d&&!n.rucno?'<span class="zn">Provjeri boju</span>':''}</div>
+      <div class="br" style="margin-top:5px"><span>${esc(n.k)}</span>${n.w&&n.w.z==='m'&&!n.rucno?'<span class="zn">Provjeri boju</span>':''}</div>
       <div class="br">${esc(n.b)}</div></div></div>`).join('');
 }
 function ukljuci(i,v){ S.st[i].on=v; crtaj(); primjer(); }
@@ -168,16 +171,20 @@ function ukljuci(i,v){ S.st[i].on=v; crtaj(); primjer(); }
 // ── izbor boje klikom ─────────────────────────────────────────────────────────
 function ucitaj(url){ return new Promise((ok,ne)=>{ const i=new Image(); i.crossOrigin='anonymous'; const t=setTimeout(()=>ne(new Error('predugo')),20000);
   i.onload=()=>{ clearTimeout(t); ok(i); }; i.onerror=()=>{ clearTimeout(t); ne(new Error('slika nije stigla')); }; i.src=PROXY+encodeURIComponent(url); }); }
+const galerija=n=>[...(n.v?['slike/'+n.b+'.jpg']:[]),...n.i];
+const jeNasa=s=>s.startsWith('slike/');
+const zaPrikaz=s=>jeNasa(s)?s:slikaUrl(s,'K');
+const otvoriSliku=s=>jeNasa(s)?lokalna(s):ucitaj(slikaUrl(s,'O'));
 function izaberi(i){
-  const n=S.st[i], bez=S.st.filter((x,j)=>j!==i&&!x.w).length; M={n:i,i:n.w?n.w.i:n.p,w:n.w?{...n.w}:null};
+  const n=S.st[i], bez=S.st.filter((x,j)=>j!==i&&!x.w).length; M={n:i,i:0,w:n.w?{...n.w,i:-1}:null};
   el('mNaslov').textContent=[S.kljuc,n.br,n.ime].filter(Boolean).join(' ');
   el('mSveRed').style.display=bez?'':'none'; el('mSve').checked=!!bez&&!n.w; el('mSveTxt').textContent=`Isto mjesto i za ostale bez swatcha (${bez})`;
-  el('mPuna').checked=puna(M.w); el('modal').classList.add('on'); pokaziSliku(M.i);
+  el('mTekst').checked=!!(M.w&&M.w.f===0); el('modal').classList.add('on'); pokaziSliku(M.i);
 }
 async function pokaziSliku(ix){
   M.i=ix; const n=S.st[M.n], moj=M;
-  el('thumbs').innerHTML=n.i.map((s,j)=>`<button class="${j===ix?'on':''}" onclick="pokaziSliku(${j})" aria-label="Slika ${j+1}"><img src="${slikaUrl(s,'K')}" alt=""></button>`).join('');
-  try{ const im=await ucitaj(slikaUrl(n.i[ix],'O')); if(M!==moj||M.i!==ix) return; M.im=im; platno(); }
+  el('thumbs').innerHTML=galerija(n).map((s,j)=>`<button class="${j===ix?'on':''}" onclick="pokaziSliku(${j})" aria-label="Slika ${j+1}"><img src="${zaPrikaz(s)}" alt=""></button>`).join('');
+  try{ const im=await otvoriSliku(galerija(n)[ix]); if(M!==moj||M.i!==ix) return; M.im=im; platno(); }
   catch(e){ toast('Slika se nije učitala, pokušaj ponovo'); }
 }
 function platno(){
@@ -204,16 +211,16 @@ function izMjesta(im,i,rx,ry,f){
 }
 function uzmiBoju(e){
   if(!M||!M.im) return; const c=el('plat'), r=c.getBoundingClientRect(), W=c.width;
-  M.rx=(e.clientX-r.left)/r.width; M.ry=(e.clientY-r.top)/r.width; M.w=izMjesta(M.im,M.i,M.rx,M.ry); M.w.nov=1; el('mPuna').checked=puna(M.w); platno();
+  M.rx=(e.clientX-r.left)/r.width; M.ry=(e.clientY-r.top)/r.width; M.w=izMjesta(M.im,M.i,M.rx,M.ry,el('mTekst').checked?0:1); M.w.nov=1; M.w.src=galerija(S.st[M.n])[M.i]; platno();
 }
-function punaBoja(){ if(M.w){ M.w.nov=1; M.w.f=el('mPuna').checked?1:0; platno(); } }
+function tekstura(){ if(M.w&&M.w.k){ M.w.nov=1; M.w.f=el('mTekst').checked?0:1; platno(); } }
 function zatvori(){ el('modal').classList.remove('on'); M=null; }
 async function potvrdi(){
   if(!M.w){ toast('Prvo klikni na boju'); return; }
-  const m=M, n=S.st[m.n], seBira=m.rx!=null, sve=el('mSve').checked&&seBira, ost=sve?S.st.filter(x=>x!==n&&!x.w&&x.i[m.i]):[];
-  delete m.w.nov; n.w=m.w; if(seBira||m.w.f!=null) n.rucno=true; zatvori(); let pao=0;
+  const m=M, n=S.st[m.n], seBira=m.rx!=null, sve=el('mSve').checked&&seBira, nasa=jeNasa(galerija(n)[m.i]), izv=x=>nasa?(x.v?'slike/'+x.b+'.jpg':null):x.i[m.i-(n.v?1:0)], ost=sve?S.st.filter(x=>x!==n&&!x.w&&izv(x)):[];
+  delete m.w.nov; if(seBira) m.w.src=galerija(n)[m.i]; n.w=m.w; if(seBira||m.w.f!=null) n.rucno=true; zatvori(); let pao=0;
   if(ost.length){ toast(`Uzimam boju za još ${ost.length} nijansi…`);
-    await redom(ost,6,async x=>{ try{ x.w=izMjesta(await ucitaj(slikaUrl(x.i[m.i],'O')),m.i,m.rx,m.ry,m.w.f); x.rucno=true; }catch(e){ pao++; } }); }
+    await redom(ost,6,async x=>{ try{ x.w=izMjesta(await otvoriSliku(izv(x)),0,m.rx,m.ry,m.w.f); x.w.src=izv(x); x.rucno=true; }catch(e){ pao++; } }); }
   memSpremi(d=>{ d.sw=d.sw||{}; S.st.forEach(x=>{ if(x.rucno) d.sw[x.b]=x.w; }); });
   crtaj(); primjer(); toast(pao?`Sačuvano, ali ${pao} slika nije stiglo. Ponovi za njih.`:'Swatch sačuvan');
 }
@@ -228,7 +235,7 @@ async function swPlatno(n){
   const w=n.w; if(!n.rucno) return naPlatno(await lokalna('sw/'+n.b+'.jpg'),200);
   const c=document.createElement('canvas'); c.width=c.height=200; const k=c.getContext('2d');
   if(puna(w)){ k.fillStyle=w.h; k.fillRect(0,0,200,200); return c; }
-  const im=await ucitaj(slikaUrl(n.i[w.i],'O')), f=im.naturalWidth/1000; k.imageSmoothingQuality='high'; k.drawImage(im,w.x*f,w.y*f,w.k*f,w.k*f,0,0,200,200); return c;
+  const im=await otvoriSliku(w.src), f=im.naturalWidth/1000; k.imageSmoothingQuality='high'; k.drawImage(im,w.x*f,w.y*f,w.k*f,w.k*f,0,0,200,200); return c;
 }
 async function preuzmi(){
   const l=S.st.filter(n=>n.on), z=el('cZ').checked, m=el('cM').checked, s=el('cS').checked, b=el('cB').checked;
@@ -238,7 +245,7 @@ async function preuzmi(){
   const d=el('dugmeZip'), t=el('tok'); d.disabled=true; t.style.display='block'; const zip=new JSZip(), nije=[]; let gotovo=0;
   await redom(l,5,async n=>{
     const o=oznaka(n), dod=dupli.includes(o)?' '+n.b:'', cisto=n.ime.replace(/[\\/:*?"<>|]/g,' ').trim(), naziv=[ime,n.br,cisto].filter(Boolean).join(' ')+dod;
-    if(z||m||b){ try{ if(!n.i.length) throw 0; const im=await lokalna('slike/'+n.b+'.jpg');
+    if(z||m||b){ try{ if(!n.v) throw 0; const im=await lokalna('slike/'+n.b+'.jpg');
       if(z||b){ const v=await (await fetch('slike/'+n.b+'.jpg')).blob(); if(z) zip.file('Zoom_Velika/'+naziv+'.jpg',v); if(b) zip.file('Barkod/'+n.b+'.jpg',v); }
       if(m) zip.file('Middle_Srednja/'+naziv+'.jpg',await uBlob(naPlatno(im,500),'image/jpeg',.88)); }catch(e){ nije.push((n.br||n.ime)+' slika'); } }
     if(s){ try{ if(!n.w) throw 0; zip.file('Swatch_Atributi/'+swIme(n).replace('.png',(dod?'-'+n.b:'')+'.png'),await uBlob(await swPlatno(n),'image/png')); }catch(e){ nije.push((n.br||n.ime)+' swatch'); } }
